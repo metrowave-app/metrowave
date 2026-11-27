@@ -6,7 +6,7 @@ on:
       version:
         description: 'Release version (e.g. v1.0.0)'
         required: true
-        default: 'v1.0.0'
+        default: 'v0.1.0-beta.1'
 
   push:
     tags:
@@ -102,7 +102,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: MetroWave ${{ inputs.version || github.ref_name }}
           draft: false
-          prerelease: false
+          prerelease: true
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
