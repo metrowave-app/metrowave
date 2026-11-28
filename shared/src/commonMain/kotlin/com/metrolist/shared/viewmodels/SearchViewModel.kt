@@ -131,16 +131,27 @@ class SearchViewModel(
             } else {
                 listOf(MusicSearchSource.SOUNDCLOUD, MusicSearchSource.YOUTUBE_MUSIC, MusicSearchSource.SPOTIFY)
             }
+        var offlineResult: Pair<SearchSummaryPage, MusicSearchSource>? = null
         var emptyResult: Pair<SearchSummaryPage, MusicSearchSource>? = null
         for (provider in providers) {
             val result =
-                withTimeoutOrNull(5_000) {
-                    repository.getSearchSummary(query, recordSearchHistory, provider)
+                try {
+                    withTimeoutOrNull(5_000) {
+                        repository.getSearchSummary(query, recordSearchHistory, provider)
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    null
                 } ?: continue
-            if (result.summaries.any { it.items.isNotEmpty() }) return result to provider
-            if (!result.onlineSearchFailed && emptyResult == null) emptyResult = result to provider
+            if (result.summaries.any { it.items.isNotEmpty() }) {
+                if (!result.onlineSearchFailed) return result to provider
+                if (offlineResult == null) offlineResult = result to provider
+            } else if (!result.onlineSearchFailed && emptyResult == null) {
+                emptyResult = result to provider
+            }
         }
-        return emptyResult ?: (SearchSummaryPage(emptyList(), onlineSearchFailed = true) to providers.first())
+        return offlineResult ?: emptyResult ?: (SearchSummaryPage(emptyList(), onlineSearchFailed = true) to providers.first())
     }
 
     fun onQueryChange(newQuery: String) {
