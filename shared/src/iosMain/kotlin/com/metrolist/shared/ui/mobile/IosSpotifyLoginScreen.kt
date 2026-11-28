@@ -35,7 +35,6 @@ import org.jetbrains.compose.resources.stringResource
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSError
 import platform.Foundation.NSHTTPCookie
-import platform.Foundation.NSObject
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
 import platform.WebKit.WKNavigation
@@ -43,6 +42,7 @@ import platform.WebKit.WKNavigationDelegateProtocol
 import platform.WebKit.WKWebView
 import platform.WebKit.WKWebViewConfiguration
 import platform.WebKit.WKWebsiteDataStore
+import platform.darwin.NSObject
 
 private val spotifyCookieDomains = setOf("spotify.com", "open.spotify.com", "accounts.spotify.com")
 
