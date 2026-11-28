@@ -116,7 +116,7 @@ fun HomeSectionScreen(
         if (network.connected) {
             flowOf(emptySet())
         } else {
-                        database
+            database
                 .dao()
                 .cachedAudioIds()
                 .map { it.toSet() }
