@@ -116,7 +116,11 @@ fun HomeSectionScreen(
         if (network.connected) {
             flowOf(emptySet())
         } else {
-            database.dao().cachedAudioIds().map { it.toSet() }.distinctUntilChanged()
+                        database
+                .dao()
+                .cachedAudioIds()
+                .map { it.toSet() }
+                .distinctUntilChanged()
         }
     }.collectAsState(initial = emptySet())
     val isItemEnabled: (YTItem) -> Boolean = { !it.isUnavailable && (network.connected || it.isAvailableOffline(cachedIds)) }
