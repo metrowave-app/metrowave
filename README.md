@@ -1,29 +1,77 @@
 <div align="center">
-  <h1>Metrowave</h1>
-  <p><strong>A fork of <a href="https://github.com/MetrolistGroup/Metrolist">Metrolist</a> with SoundCloud playback and manifest-based add-ons.</strong></p>
+
+<img src="docs/metrowave-logo.svg" width="128" alt="MetroWave logo">
+
+# MetroWave
+
+**Your music. Your rhythm. Your way.**
+
+An open-source music client built on Metrolist, with SoundCloud, YouTube Music and extensible add-ons.
+
+[![Download](https://img.shields.io/badge/Download-Releases-a78bfa?style=for-the-badge)](https://github.com/szponciciel00/metrowave/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/szponciciel00/metrowave/release.yml?style=for-the-badge&label=Build)](https://github.com/szponciciel00/metrowave/actions/workflows/release.yml)
+[![License](https://img.shields.io/badge/License-GPL--3.0-8b5cf6?style=for-the-badge)](LICENSE)
+
+[Features](#features) · [Download](#download) · [Development](#development) · [Credits](#credits)
+
 </div>
 
-Metrowave builds on Metrolist, the open-source music client. This fork keeps its YouTube Music features and adds SoundCloud as a playback source, plus support for installing compatible add-ons from a `manifest.json` source.
+## Features
 
-## What’s different in Metrowave
+| | |
+| --- | --- |
+| **SoundCloud** | Discover, search, browse and play supported tracks. |
+| **YouTube Music** | Retains the upstream Metrolist music functionality. |
+| **Material 3 Expressive** | Android design direction with expressive player controls. |
+| **Add-ons** | Install compatible integrations through a `manifest.json` source. |
+| **Cross-platform** | Kotlin Multiplatform foundation for Android and iOS. |
 
-- **SoundCloud client:** search, browse, open links and play supported SoundCloud tracks.
-- **Manifest-based add-ons:** install and manage compatible audio add-on sources that describe their capabilities and settings in a manifest.
-- **Metrolist foundation:** retains the upstream project's multi-platform app and YouTube Music functionality.
+MetroWave is an evolving community fork. Feature availability may differ between platforms and beta builds.
 
-## Build and development
+## Download
 
-See the [development guide](docs/development.md) and [contributor documentation](docs/README.md) for setup and build instructions. Metrowave is a community fork; check this repository's [releases](https://github.com/szponciciel00/metrowave/releases) for any builds published here.
+| Platform | Package | Status |
+| --- | --- | --- |
+| Android | APK | CI build verified |
+| iOS 14+ | IPA | Experimental; build validation pending |
 
-## Upstream, dependencies, and licensing
+Get published builds from [GitHub Releases](https://github.com/szponciciel00/metrowave/releases). Development artifacts may also be available in [GitHub Actions](https://github.com/szponciciel00/metrowave/actions).
 
-Metrowave is a fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist) and uses [NewPipeExtractor](https://github.com) for SoundCloud extraction. The upstream projects and their contributors retain their respective copyright and attribution.
+Android CI packages are debug-signed. iOS packages are intended to be unsigned and require a compatible signing or sideloading method.
 
-This repository is licensed under the [GNU General Public License v3.0](LICENSE); see the license file and source headers for full details.
+## Development
 
-## Legal disclaimer
+MetroWave uses Kotlin Multiplatform and Compose, with an Xcode project for iOS.
 
-> **Warning**
-> Accessing or downloading content from YouTube Music or SoundCloud through third-party clients may violate their respective Terms of Service. You use Metrowave at your own risk and are solely responsible for complying with applicable copyright laws and platform terms in your jurisdiction.
+- [Development guide](docs/development.md)
+- [Contributor documentation](docs/README.md)
+- [Report an issue](https://github.com/szponciciel00/metrowave/issues)
 
-Metrowave is an independent, unofficial client and is not affiliated with, funded, authorized, or endorsed by YouTube, Google LLC, SoundCloud, or MetroList MLS. All trademarks, service marks, and intellectual property rights belong to their respective owners.
+Build Android:
+
+```bash
+./gradlew :androidApp:assembleDebug
+```
+
+Build an unsigned iOS IPA on macOS with Xcode:
+
+```bash
+bash scripts/build_ios.sh --ipa
+```
+
+## Credits
+
+MetroWave is based on [Metrolist](https://github.com/MetrolistGroup/Metrolist). SoundCloud extraction uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor). Thanks to the upstream developers and open-source contributors.
+
+## License
+
+Licensed under the [GNU General Public License v3.0](LICENSE). Upstream copyright and attribution remain with their respective owners.
+
+> [!NOTE]
+> MetroWave is an independent, unofficial client and is not affiliated with or endorsed by SoundCloud, YouTube or Google. Use of third-party clients may conflict with platform terms. Users are responsible for complying with applicable terms and copyright laws.
+
+<div align="center">
+
+**Made for the love of music.**
+
+</div>
