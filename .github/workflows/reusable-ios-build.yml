@@ -33,14 +33,7 @@ on:
         required: false
         default: ''
         type: string
-      upload-sentry:
-        description: Upload the archive's debug symbols to Sentry
-        required: false
-        default: false
-        type: boolean
     secrets:
-      SENTRY_AUTH_TOKEN:
-        required: false
       GRADLE_ENCRYPTION_KEY:
         required: false
       LYPRIO_BASE_URL:
@@ -232,44 +225,6 @@ jobs:
           LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
         run: |
           ./scripts/build_ios.sh --ipa
-
-      - name: Upload iOS debug symbols to Sentry
-        if: inputs.upload-sentry
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        run: |
-          set -euo pipefail
-          test -n "$SENTRY_AUTH_TOKEN" || { echo "SENTRY_AUTH_TOKEN is required when Sentry upload is enabled" >&2; exit 1; }
-          version="3.8.2"
-          case "$RUNNER_ARCH" in
-            ARM64)
-              asset="sentry-cli-Darwin-arm64"
-              sha256="c80d92b6d34eb64fe7402f56cc7968fbb15aab1c763254ad428b55cc98ec7dcf"
-              ;;
-            X64)
-              asset="sentry-cli-Darwin-x86_64"
-              sha256="084591ee1f0a43ba8696ccde30d4a79cd9a70d0fa294c5a10143a340f8f332ff"
-              ;;
-            *)
-              echo "Unsupported runner architecture: $RUNNER_ARCH" >&2
-              exit 1
-              ;;
-          esac
-          cli="$RUNNER_TEMP/$asset"
-          curl --fail --location --silent --show-error --retry 3 \
-            "https://downloads.sentry-cdn.com/sentry-cli/${version}/${asset}" \
-            --output "$cli"
-          actual_sha256="$(shasum -a 256 "$cli")"
-          [[ "${actual_sha256%% *}" == "$sha256" ]]
-          chmod +x "$cli"
-          dsyms="iosApp/build/Metrolist.xcarchive/dSYMs"
-          find "$dsyms" -maxdepth 1 -name '*.dSYM' | grep -q . || { echo "No dSYMs in $dsyms" >&2; exit 1; }
-          "$cli" debug-files upload \
-            --org metrolistgroup \
-            --project metrolist-kmp \
-            --include-sources \
-            --wait \
-            "$dsyms"
 
       - name: Upload iOS IPA Artifact
         if: inputs.upload-artifact
