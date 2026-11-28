@@ -140,24 +140,11 @@ Requires macOS, Xcode and a compatible JDK. The script packages an unsigned IPA.
 
 [Development guide](docs/development.md) · [Contributor documentation](docs/README.md) · [Report a bug](https://github.com/szponciciel00/metrowave/issues/new)
 
-## Credits & license
-
-MetroWave is a community fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist), with SoundCloud extraction powered by [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor).
-
-Licensed under the [GNU General Public License v3.0](LICENSE). All upstream copyright notices and attribution remain with their respective owners.
-
-MetroWave is an independent, unofficial client and is not affiliated with or endorsed by SoundCloud. Users are responsible for complying with applicable platform terms and copyright laws.
-
----
-
-<div align="center">
-
-<img src="docs/metrowave-logo.svg" width="36" alt="">
-
-**MetroWave**
-
-Find your next favorite track.
-
-[Releases](https://github.com/szponciciel00/metrowave/releases) · [Issues](https://github.com/szponciciel00/metrowave/issues) · [Source code](https://github.com/szponciciel00/metrowave)
-
-</div>
+> [!NOTE]
+> **Credits & license**
+>
+> MetroWave is a community fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist), with SoundCloud extraction powered by [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor).
+>
+> Licensed under the [GNU General Public License v3.0](LICENSE). All upstream copyright notices and attribution remain with their respective owners.
+>
+> MetroWave is an independent, unofficial client and is not affiliated with or endorsed by SoundCloud. Users are responsible for complying with applicable platform terms and copyright laws.
