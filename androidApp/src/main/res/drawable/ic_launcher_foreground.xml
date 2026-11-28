@@ -1,5 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/metrowave_launcher"
-    android:gravity="fill"
-    android:filter="true" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="1248" android:viewportHeight="1248"><group android:pivotX="624" android:pivotY="624" android:scaleX="0.85" android:scaleY="0.85"><path android:fillColor="#FFB99DFA" android:pathData="M397,637 A61,61 0,0 1,519 637 V696 A61,61 0,0 1,397 696 Z M552,530 Q552,465 615,493 Q675,520 675,568 V732 Q675,786 615,807 Q552,830 552,766 Z M704,435 Q704,362 777,384 Q854,410 854,488 V759 Q854,837 779,867 Q704,890 704,814 Z"/></group></vector>
