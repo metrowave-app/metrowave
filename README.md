@@ -73,7 +73,7 @@ Add-ons are optional, manifest-based integrations that provide additional search
 
 **[Browse releases](https://github.com/szponciciel00/metrowave/releases)** · [Development builds](https://github.com/szponciciel00/metrowave/actions)
 
-Android CI builds are debug-signed. iOS builds are intended to be unsigned and require compatible signing or sideloading. The iOS 14 deployment target does not guarantee runtime compatibility until tested.
+Android release builds use the configured signing key. Set `KEYSTORE_PATH` (base64 keystore) or `KEYSTORE`, plus `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` in GitHub Actions. Last.fm and Lyprio credentials are optional for Android builds. iOS builds are intended to be unsigned and require compatible signing or sideloading. The iOS 14 deployment target does not guarantee runtime compatibility until tested.
 
 MetroWave is under active development. Pre-releases may contain incomplete features, bugs or platform-specific limitations.
 

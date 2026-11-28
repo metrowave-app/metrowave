@@ -46,11 +46,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import com.metrolist.android.playlistimport.ProviderLoginWindow
+import com.metrolist.android.ui.isGoogleIdentityLoginUrl
 import com.metrolist.android.ui.isTrustedLoginUrl
 import com.metrolist.android.ui.openExternalLoginUrl
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.spotify_google_login_notice
 import com.metrolist.shared.generated.resources.spotify_login_page_failed
 import com.metrolist.shared.generated.resources.spotify_sign_in
 import com.metrolist.shared.generated.resources.spotify_sign_in_again
@@ -175,6 +177,11 @@ fun SpotifyLoginScreen(
                                         view: WebView,
                                         request: WebResourceRequest,
                                     ): Boolean {
+                                        if (request.isForMainFrame && isGoogleIdentityLoginUrl(request.url.toString())) {
+                                            isPageLoading = false
+                                            scope.launch { pageError = getString(Res.string.spotify_google_login_notice) }
+                                            return true
+                                        }
                                         if (!request.isForMainFrame ||
                                             isTrustedLoginUrl(request.url.toString(), "https://accounts.spotify.com")
                                         ) {

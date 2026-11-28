@@ -1996,6 +1996,8 @@
     <string name="artist_refresh">Refresh artist</string>
     <!-- Translators: Error message about authentication data extraction in the sign-in flow. -->
     <string name="authentication_data_extraction_failed">Failed to extract authentication data. Try again.</string>
+    <string name="embedded_google_login_notice">Google may block sign-in inside embedded browsers. If no YouTube session is detected, use token login.</string>
+    <string name="spotify_google_login_notice">Google blocks sign-in inside embedded browsers. Return to Spotify and sign in with your email or username instead.</string>
     <!-- Translators: Option or section label for automatic in the settings. -->
     <string name="automatic">Automatic</string>
     <!-- Translators: Imperative action label for block in the Listen Together. -->

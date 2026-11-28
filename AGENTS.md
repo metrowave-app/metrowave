@@ -20,7 +20,7 @@ MetroWave is an independent, open-source SoundCloud music client forked from Met
 ## Release and platform requirements
 
 - Preserve the iOS 14 deployment target and ARM64 device output. iOS support is experimental until verified on devices; do not raise the minimum OS silently.
-- Release workflow: `.github/workflows/release.yml` builds `MetroWave.apk` and `MetroWave.ipa` and publishes a GitHub pre-release when both succeed. Android is debug-signed; iOS IPA is unsigned.
+- Release workflow: `.github/workflows/release.yml` builds `MetroWave.apk` and `MetroWave.ipa` and publishes a GitHub pre-release when both succeed. Android release artifacts use the configured signing key. iOS IPA is unsigned.
 - Android build: `./gradlew :androidApp:assembleDebug`. iOS build: `bash scripts/build_ios.sh --ipa` on macOS with Xcode.
 - iOS Kotlin/Native release linking is memory-intensive. Preserve the current higher-memory runner, bounded Gradle workers and release caching unless evidence supports changing them. Do not report the memory fix as verified until the build succeeds.
 - Do not bump versions, create releases or change signing keys without maintainer authorization. Respect explicit requests to skip expensive builds; report untested changes clearly.

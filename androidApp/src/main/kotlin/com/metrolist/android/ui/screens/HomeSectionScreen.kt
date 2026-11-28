@@ -57,6 +57,7 @@ import com.metrolist.shared.ui.screens.toHomeSection
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
@@ -111,12 +112,12 @@ fun HomeSectionScreen(
     var selectedMenuItem by remember { mutableStateOf<YTItem?>(null) }
     val database: MusicDatabase = koinInject()
     val network by PlaybackNetworkStateStore.state.collectAsState()
-    val cachedIds by remember(database) {
-        database
-            .dao()
-            .cachedAudioIds()
-            .map { it.toSet() }
-            .distinctUntilChanged()
+    val cachedIds by remember(database, network.connected) {
+        if (network.connected) {
+            flowOf(emptySet())
+        } else {
+            database.dao().cachedAudioIds().map { it.toSet() }.distinctUntilChanged()
+        }
     }.collectAsState(initial = emptySet())
     val isItemEnabled: (YTItem) -> Boolean = { !it.isUnavailable && (network.connected || it.isAvailableOffline(cachedIds)) }
     val songs =

@@ -669,6 +669,8 @@
     <string name="artist_link">Link do wykonawcy</string>
     <string name="artist_refresh">Odśwież stronę wykonawcy</string>
     <string name="authentication_data_extraction_failed">Nie udało się wyodrębnić danych uwierzytelniających. Spróbuj ponownie.</string>
+    <string name="embedded_google_login_notice">Google może blokować logowanie w osadzonych przeglądarkach. Jeśli sesja YouTube nie zostanie wykryta, użyj logowania tokenem.</string>
+    <string name="spotify_google_login_notice">Google blokuje logowanie w osadzonych przeglądarkach. Wróć do Spotify i zaloguj się adresem e-mail lub nazwą użytkownika.</string>
     <string name="automatic">Automatyczny</string>
     <string name="block">Zablokuj</string>
     <string name="block_artist">Zablokuj wykonawcę</string>

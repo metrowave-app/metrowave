@@ -112,6 +112,7 @@ import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
@@ -152,12 +153,12 @@ fun HomeScreen(
     val database: MusicDatabase = koinInject()
     val scope = rememberCoroutineScope()
     val networkState by PlaybackNetworkStateStore.state.collectAsStateWithLifecycle()
-    val cachedSongIds by remember(database) {
-        database
-            .dao()
-            .cachedAudioIds()
-            .map { it.toSet() }
-            .distinctUntilChanged()
+    val cachedSongIds by remember(database, networkState.connected) {
+        if (networkState.connected) {
+            flowOf(emptySet())
+        } else {
+            database.dao().cachedAudioIds().map { it.toSet() }.distinctUntilChanged()
+        }
     }.collectAsStateWithLifecycle(initialValue = emptySet())
     val isOffline = !networkState.connected
     val isHomeItemEnabled: (YTItem) -> Boolean = { item ->

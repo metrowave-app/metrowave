@@ -17,41 +17,25 @@ permissions:
 
 jobs:
   android:
-    name: Build APK
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
-
-      - name: Check preinstalled Android SDK
-        run: |
-          test -d "$ANDROID_HOME"
-          echo "Android SDK: $ANDROID_HOME"
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Build Android
-        run: |
-          chmod +x gradlew
-          ./gradlew :androidApp:assembleDebug --no-daemon
-
-      - name: Prepare APK
-        run: |
-          mkdir -p release
-          cp androidApp/build/outputs/apk/debug/*.apk release/MetroWave.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android
-          path: release/MetroWave.apk
-          if-no-files-found: error
+    name: Build release APK
+    uses: ./.github/workflows/reusable-android-build.yml
+    permissions:
+      contents: read
+    with:
+      variant: release
+      upload-artifact: true
+      artifact-name: android
+      require-signing: true
+    secrets:
+      KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH || secrets.KEYSTORE }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+      LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
 
   ios:
     name: Build IPA
@@ -103,6 +87,9 @@ jobs:
         with:
           path: release
           merge-multiple: true
+
+      - name: Name the release APK
+        run: mv release/Metrolist.apk release/MetroWave.apk
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2

@@ -148,9 +148,9 @@ object AboutContributors {
 
     val developer =
         AboutContributor(
-            name = "Enlvis",
+            name = "Enlvis_",
             role = AboutContributorRole.DEVELOPER,
-            customAvatarUrl = "https://raw.githubusercontent.com/metrowave-app/metrowave/main/assets/metrowave-logo.png",
+            githubHandle = "Enlvis",
             avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
         )
 

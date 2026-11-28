@@ -548,9 +548,12 @@ fun MobileApp(
 
     val playbackNetworkState by PlaybackNetworkStateStore.state.collectAsState()
     val cachedAudio by remember(database) { database.dao().cachedAudio() }.collectAsState(initial = emptyList())
-    val cachedSongIds = remember(cachedAudio) { cachedAudio.filter(::isAvailableCachedAudio).mapTo(mutableSetOf()) { it.songId } }
-    val downloadedSongIds = remember(cachedAudio) { cachedAudio.filter(::isAvailableDownload).mapTo(mutableSetOf()) { it.songId } }
     val isOffline = !playbackNetworkState.connected
+    val cachedSongIds =
+        remember(cachedAudio, isOffline) {
+            if (isOffline) cachedAudio.filter(::isAvailableCachedAudio).mapTo(mutableSetOf()) { it.songId } else emptySet()
+        }
+    val downloadedSongIds = remember(cachedAudio) { cachedAudio.filter(::isAvailableDownload).mapTo(mutableSetOf()) { it.songId } }
     val isHomeItemEnabled: (YTItem) -> Boolean = { item ->
         (!isOffline || item.isAvailableOffline(cachedSongIds)) &&
             (item is SongItem || item is EpisodeItem || routeForMobileItem(item) != null)

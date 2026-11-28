@@ -37,6 +37,13 @@ internal fun isTrustedLoginUrl(
     }
 }
 
+internal fun isGoogleIdentityLoginUrl(value: String): Boolean {
+    val url = runCatching { Url(value) }.getOrNull() ?: return false
+    if (url.protocol.name != "https" || url.port != 443 || url.user != null || url.password != null) return false
+    val host = url.host.lowercase()
+    return host == "google.com" || host.endsWith(".google.com") || REGIONAL_GOOGLE_ACCOUNTS.matches(host)
+}
+
 internal fun openExternalLoginUrl(
     context: Context,
     url: String,

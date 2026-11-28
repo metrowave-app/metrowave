@@ -108,7 +108,8 @@ interface HistoryDao {
     @Transaction
     @Query(
         "SELECT song.* FROM song JOIN (" +
-            "SELECT songId, MAX(timestamp) AS lastPlayed FROM event WHERE songId LIKE 'sc-track-%' GROUP BY songId" +
+            "SELECT songId, MAX(timestamp) AS lastPlayed FROM event WHERE songId LIKE 'sc-track-%' GROUP BY songId " +
+            "ORDER BY lastPlayed DESC, songId LIMIT :limit" +
             ") AS played ON played.songId = song.id ORDER BY played.lastPlayed DESC, song.id LIMIT :limit",
     )
     fun recentlyPlayedSoundCloudSongs(limit: Int): Flow<List<Song>>

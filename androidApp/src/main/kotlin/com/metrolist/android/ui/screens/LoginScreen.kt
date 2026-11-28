@@ -69,9 +69,11 @@ import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AccountDiscoveryAction
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.accountDiscoveryAction
+import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.auth.selectionDataSyncId
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.authentication_data_extraction_failed
+import com.metrolist.shared.generated.resources.embedded_google_login_notice
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.channel_switch_browse_hint
@@ -137,7 +139,11 @@ internal suspend fun awaitLoginAuthData(
     withTimeoutOrNull(5_000) {
         fun String?.configValue() = this?.takeUnless { it.isBlank() || it == "null" || it == "undefined" }
         val visitor = visitorData.await().configValue()
-        if (cookie.isNullOrEmpty() || visitor == null) return@withTimeoutOrNull null
+        // Google may leave an account signed into its identity pages without a usable YouTube
+        // session. Do not start YouTube account discovery with those unrelated cookies.
+        if (cookie.isNullOrEmpty() || !hasSupportedYouTubeAuthCookie(cookie) || visitor == null) {
+            return@withTimeoutOrNull null
+        }
         AuthData(
             cookie,
             visitor,
@@ -668,6 +674,14 @@ fun LoginScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                     )
+                    Text(
+                        text = stringResource(Res.string.embedded_google_login_notice),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    TextButton(onClick = onNavigateToTokenLogin) {
+                        Text(stringResource(Res.string.token_login))
+                    }
                     Button(
                         onClick = {
                             errorMessage = null

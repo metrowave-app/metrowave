@@ -16,7 +16,7 @@ class LoginAuthDataTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     fun absentJavascriptCallbacksTimeOut() =
         runTest {
-            val result = async { awaitLoginAuthData("cookie", CompletableDeferred(), CompletableDeferred(), CompletableDeferred()) }
+            val result = async { awaitLoginAuthData("SAPISID=test", CompletableDeferred(), CompletableDeferred(), CompletableDeferred()) }
             runCurrent()
             advanceTimeBy(5_000)
             runCurrent()
@@ -29,7 +29,7 @@ class LoginAuthDataTest {
     fun missingConfigRejectsAuthWithoutWaitingForOtherCallbacks() =
         runTest {
             for (value in listOf(null, "null", "undefined", "")) {
-                assertNull(awaitLoginAuthData("cookie", CompletableDeferred(value), CompletableDeferred(), CompletableDeferred()))
+                assertNull(awaitLoginAuthData("SAPISID=test", CompletableDeferred(value), CompletableDeferred(), CompletableDeferred()))
             }
             assertEquals(0, testScheduler.currentTime)
         }
@@ -38,9 +38,9 @@ class LoginAuthDataTest {
     fun personalAccountIdentitySurvivesWebLoginExtraction() =
         runTest {
             assertEquals(
-                AuthData("cookie", "visitor", "account", "0"),
+                AuthData("SAPISID=test", "visitor", "account", "0"),
                 awaitLoginAuthData(
-                    "cookie",
+                    "SAPISID=test",
                     CompletableDeferred("visitor"),
                     CompletableDeferred("||account"),
                     CompletableDeferred("0"),
@@ -53,15 +53,15 @@ class LoginAuthDataTest {
     fun configPreservesAccountAndParentCancellation() =
         runTest {
             assertEquals(
-                AuthData("cookie", "visitor", "channel", "2"),
+                AuthData("SAPISID=test", "visitor", "channel", "2"),
                 awaitLoginAuthData(
-                    "cookie",
+                    "SAPISID=test",
                     CompletableDeferred("visitor"),
                     CompletableDeferred("channel||user"),
                     CompletableDeferred("2"),
                 ),
             )
-            val result = async { awaitLoginAuthData("cookie", CompletableDeferred(), CompletableDeferred(), CompletableDeferred()) }
+            val result = async { awaitLoginAuthData("SAPISID=test", CompletableDeferred(), CompletableDeferred(), CompletableDeferred()) }
             runCurrent()
             result.cancel()
             runCurrent()
