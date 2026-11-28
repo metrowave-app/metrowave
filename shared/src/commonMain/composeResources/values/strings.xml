@@ -5543,14 +5543,14 @@
     <string name="sc_oldest">Oldest</string>
     <string name="sc_moment">At this moment</string>
     <string name="sc_more_comments">Load more comments</string>
-    <string name="bitchord_addons">Addons</string>
-    <string name="bitchord_addons_summary">Music sources compatible with BitChord</string>
+    <string name="bitchord_addons">Manifest Add-ons</string>
+    <string name="bitchord_addons_summary">Install and manage manifest-based music sources</string>
     <string name="bitchord_addon_priority">Enabled addons are tried from top to bottom before SoundCloud. Search the Addons tab to play a track directly.</string>
     <string name="bitchord_addon_add">Add an addon</string>
     <string name="bitchord_addon_url">Addon or manifest URL</string>
     <string name="bitchord_addon_invalid_url">Enter an HTTPS addon address or manifest URL.</string>
     <string name="bitchord_addon_invalid_manifest">This address did not return a searchable music addon.</string>
-    <string name="bitchord_addon_auth">This addon requires authorization. Addons restricted to the official BitChord app cannot be used here.</string>
+    <string name="bitchord_addon_auth">This add-on requires authorization. Add-ons restricted to another app cannot be used here.</string>
     <string name="bitchord_addon_duplicate">This addon is already installed.</string>
     <string name="bitchord_addon_network">Could not reach the addon. Check the address and try again.</string>
     <string name="bitchord_addon_enable">Enable %1$s</string>
