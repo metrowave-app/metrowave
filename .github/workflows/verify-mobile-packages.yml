@@ -1,0 +1,32 @@
+name: Verify mobile packages
+on:
+  push:
+    branches: [codex/mobile-build-repair]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    uses: ./.github/workflows/reusable-android-build.yml
+    with:
+      variant: debug
+      upload-artifact: true
+    secrets:
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+      LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+  ios:
+    uses: ./.github/workflows/reusable-ios-build.yml
+    with:
+      build-ipa: true
+      run-verification: false
+      upload-artifact: true
+    secrets:
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+      LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
