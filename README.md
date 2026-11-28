@@ -18,7 +18,7 @@ expressive design and music sources you can extend with add-ons.
 [![Kotlin](https://img.shields.io/badge/Kotlin-Multiplatform-222222?logo=kotlin)](#development)
 [![License](https://img.shields.io/badge/License-GPL--3.0-222222)](LICENSE)
 
-[Discover](#discover) · [Add-ons](#add-ons) · [Download](#download) · [Development](#development)
+[Features](#features) · [Add-ons](#add-ons) · [Download](#download) · [Development](#development)
 
 <br>
 
@@ -26,44 +26,15 @@ expressive design and music sources you can extend with add-ons.
 
 ---
 
-## Discover
+## Features
 
-MetroWave brings SoundCloud into a dedicated music player built on the open-source Metrolist foundation. SoundCloud is the native music service, not an optional integration.
+MetroWave is built around SoundCloud, with a familiar music player experience and optional extensions.
 
-<table>
-<tr>
-<td width="50%" valign="top">
-
-### Discover something new
-
-Search SoundCloud, browse recommendations and charts, and open supported track links directly.
-
-</td>
-<td width="50%" valign="top">
-
-### Make it yours
-
-A Material 3 Expressive design direction, customizable player experience and access to your recently played music.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-### Beyond the default
-
-Install optional add-ons to discover and play music from compatible external sources without replacing the built-in SoundCloud experience.
-
-</td>
-<td valign="top">
-
-### Built across platforms
-
-A shared Kotlin Multiplatform and Compose foundation, with Android and experimental iOS builds.
-
-</td>
-</tr>
-</table>
+- **SoundCloud built in** — search tracks, explore recommendations and charts, and open supported SoundCloud links.
+- **Material 3 Expressive** — a modern interface with a customizable player experience.
+- **Listening history** — revisit recently played music.
+- **Extensible playback** — connect additional music sources through optional add-ons.
+- **Multiplatform** — built with Kotlin and Compose Multiplatform for Android and experimental iOS support.
 
 ## Add-ons
 
