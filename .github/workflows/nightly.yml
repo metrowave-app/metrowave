@@ -1,13 +1,6 @@
 name: Nightly
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
-      - 'fastlane/**'
-      - 'assets/**'
   workflow_dispatch:
 
 permissions:
