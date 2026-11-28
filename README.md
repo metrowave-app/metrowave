@@ -6,7 +6,7 @@
 
 **Your music. Your rhythm. Your way.**
 
-An open-source music client built on Metrolist, with SoundCloud, YouTube Music and extensible add-ons.
+An open-source music client built on Metrolist, powered by SoundCloud, with extensible add-ons.
 
 [![Download](https://img.shields.io/badge/Download-Releases-a78bfa?style=for-the-badge)](https://github.com/szponciciel00/metrowave/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/szponciciel00/metrowave/release.yml?style=for-the-badge&label=Build)](https://github.com/szponciciel00/metrowave/actions/workflows/release.yml)
@@ -21,12 +21,21 @@ An open-source music client built on Metrolist, with SoundCloud, YouTube Music a
 | | |
 | --- | --- |
 | **SoundCloud** | Discover, search, browse and play supported tracks. |
-| **YouTube Music** | Retains the upstream Metrolist music functionality. |
 | **Material 3 Expressive** | Android design direction with expressive player controls. |
-| **Add-ons** | Install compatible integrations through a `manifest.json` source. |
+| **Add-ons** | Extend MetroWave with compatible manifest-based audio integrations. |
 | **Cross-platform** | Kotlin Multiplatform foundation for Android and iOS. |
 
 MetroWave is an evolving community fork. Feature availability may differ between platforms and beta builds.
+
+## Add-ons
+
+Add-ons extend MetroWave beyond its built-in SoundCloud experience. They are optional integrations defined by a `manifest.json` file, which describes their capabilities and configurable settings.
+
+- Install compatible add-ons from a manifest source.
+- Manage installed integrations and their available settings.
+- Extend the app with additional capabilities supported by each add-on.
+
+Find add-ons in **Settings → Integrations → Add-ons**. Available functionality depends on the individual add-on and platform. SoundCloud remains the built-in music playback service.
 
 ## Download
 
@@ -68,7 +77,7 @@ MetroWave is based on [Metrolist](https://github.com/MetrolistGroup/Metrolist). 
 Licensed under the [GNU General Public License v3.0](LICENSE). Upstream copyright and attribution remain with their respective owners.
 
 > [!NOTE]
-> MetroWave is an independent, unofficial client and is not affiliated with or endorsed by SoundCloud, YouTube or Google. Use of third-party clients may conflict with platform terms. Users are responsible for complying with applicable terms and copyright laws.
+> MetroWave is an independent, unofficial client and is not affiliated with or endorsed by SoundCloud. Use of third-party clients may conflict with platform terms. Users are responsible for complying with applicable terms and copyright laws.
 
 <div align="center">
 
