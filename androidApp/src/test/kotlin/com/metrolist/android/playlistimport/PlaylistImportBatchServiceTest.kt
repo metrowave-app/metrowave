@@ -13,7 +13,6 @@ import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
-import com.metrolist.shared.state.GlobalInnerTube
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -104,9 +103,7 @@ class PlaylistImportBatchServiceTest {
             ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
         val service = Robolectric.buildService(AndroidPlaylistImportService::class.java).get()
         ReflectionHelpers.setField(service, "mBase", context)
-        val previousCookie = GlobalInnerTube.instance.cookie
         val cookie = if (signedIn) "SAPISID=test" else null
-        GlobalInnerTube.instance.cookie = cookie
         Settings.replaceSharedForTest(Settings(MapSettings()))
         service.onCreate()
         try {
@@ -169,7 +166,6 @@ class PlaylistImportBatchServiceTest {
             }
             PlaylistImportStatusManager.activeImport.value?.let { PlaylistImportStatusManager.clear(it.id) }
             Settings.replaceSharedForTest(null)
-            GlobalInnerTube.instance.cookie = previousCookie
             client.close()
             database.close()
         }

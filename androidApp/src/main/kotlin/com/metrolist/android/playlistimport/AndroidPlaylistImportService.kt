@@ -16,7 +16,6 @@ import com.metrolist.shared.playlistimport.ImportedPlaylistData
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.playlistimport.UnifiedPlaylistImporter
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -188,7 +187,7 @@ object AndroidPlaylistImportTransfer {
         val title = context.resources.getQuantityString(R.plurals.import_playlists, playlists.size)
         return runForeground(context, title, playlists.first().source, completed = { it }) { update ->
             val destination =
-                if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
+                if (manager.canManagePlaylists()) {
                     PlaylistImportManager.Destination.NewSynced
                 } else {
                     PlaylistImportManager.Destination.NewLocal

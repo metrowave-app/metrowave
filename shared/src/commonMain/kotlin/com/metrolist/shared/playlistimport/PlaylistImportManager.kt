@@ -54,6 +54,8 @@ class PlaylistImportManager(
     private val database: MusicDatabase,
     private val repository: YouTubeRepository,
 ) {
+    fun canManagePlaylists(): Boolean = repository.canManagePlaylists()
+
     suspend fun resolveImportTracks(
         tracks: List<CsvTrack>,
         destination: Destination?,
