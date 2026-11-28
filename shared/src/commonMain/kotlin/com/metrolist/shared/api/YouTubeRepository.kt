@@ -77,6 +77,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.model.RadioQueuePage
+import com.metrolist.shared.model.MusicSearchSource
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SearchSuggestions
@@ -1747,9 +1748,10 @@ class YouTubeRepository(
     suspend fun getSearchSummary(
         query: String,
         recordSearchHistory: Boolean = false,
+        source: MusicSearchSource? = null,
     ): SearchSummaryPage {
         val wasConnected = PlaybackNetworkStateStore.current.connected
-        if (wasConnected && soundCloud != null) {
+        if (wasConnected && (source == MusicSearchSource.SPOTIFY || (source == null && soundCloud != null))) {
             SpotifyUrlPlaylistImporter.trackId(query)?.let { id ->
                 val track = SpotifyUrlPlaylistImporter.readTrack(id)
                 val songs = BlockedContent.filterSongs(listOfNotNull(spotifyRecording(track)))
@@ -1758,15 +1760,29 @@ class YouTubeRepository(
                 )
             }
         }
-        if (wasConnected && Settings.shared.spotifySearchEnabled && Settings.shared.spotifySession.isNotBlank()) {
-            val songs = soundCloudOrNull { resolveSpotifyTracks(spotifyTrackSearch(query, 0).tracks) }.orEmpty().distinctBy { it.id }
-            if (songs.isNotEmpty()) {
-                return SearchSummaryPage(listOf(SearchSummary(getString(Res.string.import_provider_spotify), songs)))
+        if (source == MusicSearchSource.SPOTIFY ||
+            (source == null && wasConnected && Settings.shared.spotifySearchEnabled && Settings.shared.spotifySession.isNotBlank())
+        ) {
+            val page =
+                if (wasConnected) {
+                    soundCloudOrNull { searchSpotify(query, null) }
+                } else {
+                    null
+                }
+            if (source == MusicSearchSource.SPOTIFY || !page?.items.isNullOrEmpty()) {
+                return SearchSummaryPage(
+                    listOfNotNull(
+                        page?.items?.takeIf { it.isNotEmpty() }?.let {
+                            SearchSummary(getString(Res.string.import_provider_spotify), it)
+                        },
+                    ),
+                    onlineSearchFailed = wasConnected && page == null,
+                )
             }
         }
         val remote =
             if (wasConnected) {
-                if (soundCloud == null) {
+                if (soundCloud == null || source == MusicSearchSource.YOUTUBE_MUSIC) {
                     searchOperations.getSearchSummary(query, recordSearchHistory)
                 } else {
                     soundCloudOrNull {
@@ -1784,7 +1800,7 @@ class YouTubeRepository(
                 null
             }
         if (remote != null) return remote
-        val local = searchOffline(query)
+        val local = searchOffline(query).forMusicSource(source)
         return SearchSummaryPage(
             listOf(
                 SearchSummary(getString(Res.string.songs), local.filterIsInstance<SongItem>()),
@@ -1796,11 +1812,14 @@ class YouTubeRepository(
         )
     }
 
-    suspend fun getSearchSuggestions(query: String): SearchSuggestions? =
-        if (soundCloud == null) {
-            searchOperations.getSearchSuggestions(query)
-        } else {
-            soundCloudOrNull { SearchSuggestions(soundCloud.suggestions(query), emptyList()) }
+    suspend fun getSearchSuggestions(
+        query: String,
+        source: MusicSearchSource? = null,
+    ): SearchSuggestions? =
+        when {
+            source == MusicSearchSource.SPOTIFY -> null
+            source == MusicSearchSource.YOUTUBE_MUSIC || soundCloud == null -> searchOperations.getSearchSuggestions(query)
+            else -> soundCloudOrNull { SearchSuggestions(soundCloud.suggestions(query), emptyList()) }
         }
 
     internal val sessionFlow get() = innerTube.sessionFlow
@@ -1840,22 +1859,42 @@ class YouTubeRepository(
         if (!usesSoundCloud) searchOperations.clearSearchHistory(initialFeedbackTokens)
     }
 
+    private fun List<YTItem>.forMusicSource(source: MusicSearchSource?): List<YTItem> =
+        when (source) {
+            MusicSearchSource.YOUTUBE_MUSIC -> filter { isYouTubeVideoId(it.id) }
+            MusicSearchSource.SOUNDCLOUD -> filter { soundCloudUrl(it.id) != null }
+            else -> this
+        }
+
+    private suspend fun searchSpotify(query: String, continuation: String?): SearchResultPage {
+        val offset = continuation?.toInt()?.also { require(it >= 0) } ?: 0
+        val page = spotifyTrackSearch(query, offset)
+        return SearchResultPage(resolveSpotifyTracks(page.tracks).distinctBy { it.id }, page.nextOffset?.toString())
+    }
+
     suspend fun searchFiltered(
         query: String,
         filter: SearchFilter,
         continuation: String? = null,
         recordSearchHistory: Boolean = false,
         allowOfflineFallback: Boolean = true,
+        source: MusicSearchSource? = null,
     ): SearchResultPage {
-        if (soundCloud != null && PlaybackNetworkStateStore.current.connected) {
+        if (source == MusicSearchSource.SPOTIFY) {
+            return if (PlaybackNetworkStateStore.current.connected) {
+                searchSpotify(query, continuation)
+            } else {
+                check(continuation == null) { "Network unavailable for Spotify search continuation" }
+                SearchResultPage(emptyList())
+            }
+        }
+        if (source == null && soundCloud != null && PlaybackNetworkStateStore.current.connected) {
             if (filter == SearchFilter.YOUTUBE_MUSIC) {
                 return searchOperations.searchFiltered(query, SearchFilter.SONG, continuation, false)
                     ?: SearchResultPage(emptyList(), onlineSearchFailed = true)
             }
             if (filter == SearchFilter.SPOTIFY) {
-                val offset = continuation?.toInt()?.also { require(it >= 0) } ?: 0
-                val page = spotifyTrackSearch(query, offset)
-                return SearchResultPage(resolveSpotifyTracks(page.tracks).distinctBy { it.id }, page.nextOffset?.toString())
+                return searchSpotify(query, continuation)
             }
         }
         if (filter == SearchFilter.ADDONS && PlaybackNetworkStateStore.current.connected) {
@@ -1865,7 +1904,7 @@ class YouTubeRepository(
         val wasConnected = PlaybackNetworkStateStore.current.connected
         val remote =
             if (wasConnected) {
-                if (soundCloud == null) {
+                if (soundCloud == null || source == MusicSearchSource.YOUTUBE_MUSIC) {
                     searchOperations.searchFiltered(
                         query,
                         filter,
@@ -1885,7 +1924,7 @@ class YouTubeRepository(
         if (remote != null) return remote
         check(continuation == null) { "Search continuation failed" }
         val local =
-            searchOffline(query).filter {
+            searchOffline(query).forMusicSource(source).filter {
                 when (filter) {
                     SearchFilter.SPOTIFY -> false
                     SearchFilter.YOUTUBE_MUSIC -> it is SongItem && isYouTubeVideoId(it.id)

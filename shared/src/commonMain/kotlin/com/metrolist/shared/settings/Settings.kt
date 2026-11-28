@@ -193,6 +193,7 @@ import com.metrolist.shared.constants.YouTubeCanvasModeKey
 import com.metrolist.shared.constants.YouTubeCanvasQualityKey
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.model.MusicSearchSource
 import com.metrolist.shared.model.PlaylistPickerSort
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
@@ -559,6 +560,7 @@ class Settings(
     var pauseSearchHistory by preference(false)
     var hideRecentSearches by preference(HideRecentSearchesKey, false)
     var bitChordAddons by preference(BitChordAddonsKey, "[]")
+    var mobileMusicSearchSource by preference(MusicSearchSource.AUTO)
     var searchHistory by preference("")
     var recentPlayedSearchSongsJson by preference(RecentPlayedSearchSongsJsonKey, "")
     var historyDuration by preference(30f)

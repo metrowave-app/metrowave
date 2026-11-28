@@ -112,6 +112,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.model.MusicSearchSource
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchSummary
@@ -1022,13 +1023,19 @@ private fun SearchResultsList(
                 Box(Modifier.widthIn(max = 1400.dp).fillMaxWidth()) {
                     ChipShelf(
                         options =
-                            if (uiState.isSoundCloud) {
+                            if (uiState.resultSource == MusicSearchSource.SPOTIFY) {
+                                listOf(SearchFilter.SONG)
+                            } else if (uiState.resultSource == MusicSearchSource.SOUNDCLOUD ||
+                                (uiState.resultSource == null && uiState.isSoundCloud)
+                            ) {
                                 buildList {
                                     addAll(
                                         listOf(SearchFilter.SONG, SearchFilter.ARTIST, SearchFilter.ALBUM, SearchFilter.COMMUNITY_PLAYLIST),
                                     )
-                                    add(SearchFilter.YOUTUBE_MUSIC)
-                                    add(SearchFilter.SPOTIFY)
+                                    if (uiState.resultSource == null) {
+                                        add(SearchFilter.YOUTUBE_MUSIC)
+                                        add(SearchFilter.SPOTIFY)
+                                    }
                                     if (BitChordAddons.installed.any { it.enabled }) add(SearchFilter.ADDONS)
                                 }
                             } else {
@@ -1074,7 +1081,13 @@ private fun SearchResultsList(
                                 }
 
                                 SearchFilter.COMMUNITY_PLAYLIST -> {
-                                    if (uiState.isSoundCloud) text.filterPlaylists else text.filterCommunityPlaylists
+                                    if (uiState.resultSource == MusicSearchSource.SOUNDCLOUD ||
+                                        (uiState.resultSource == null && uiState.isSoundCloud)
+                                    ) {
+                                        text.filterPlaylists
+                                    } else {
+                                        text.filterCommunityPlaylists
+                                    }
                                 }
 
                                 SearchFilter.VIDEO -> {
