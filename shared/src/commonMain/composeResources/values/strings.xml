@@ -5543,7 +5543,7 @@
     <string name="sc_oldest">Oldest</string>
     <string name="sc_moment">At this moment</string>
     <string name="sc_more_comments">Load more comments</string>
-    <string name="bitchord_addons">Manifest Add-ons</string>
+    <string name="bitchord_addons">Add-ons</string>
     <string name="bitchord_addons_summary">Install and manage manifest-based music sources</string>
     <string name="bitchord_addon_priority">Enabled addons are tried from top to bottom before SoundCloud. Search the Addons tab to play a track directly.</string>
     <string name="bitchord_addon_add">Add an addon</string>
