@@ -26,15 +26,6 @@ expressive design and music sources you can extend with add-ons.
 
 ---
 
-> [!NOTE]
-> **Credits & License**
->
-> MetroWave is a community fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist), with SoundCloud extraction powered by [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor).
->
-> Licensed under the [GNU General Public License v3.0](LICENSE). All upstream copyright notices and attribution remain with their respective owners.
->
-> MetroWave is an independent, unofficial client and is not affiliated with or endorsed by SoundCloud. Users are responsible for complying with applicable platform terms and copyright laws.
-
 ## Discover
 
 MetroWave brings SoundCloud into a dedicated music player built on the open-source Metrolist foundation. SoundCloud is the native music service, not an optional integration.
@@ -148,3 +139,12 @@ Requires macOS, Xcode and a compatible JDK. The script packages an unsigned IPA.
 </details>
 
 [Development guide](docs/development.md) · [Contributor documentation](docs/README.md) · [Report a bug](https://github.com/szponciciel00/metrowave/issues/new)
+
+## **Credits & License**
+
+> [!NOTE]
+> MetroWave is a community fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist), with SoundCloud extraction powered by [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor).
+>
+> Licensed under the [GNU General Public License v3.0](LICENSE). All upstream copyright notices and attribution remain with their respective owners.
+>
+> MetroWave is an independent, unofficial client and is not affiliated with or endorsed by SoundCloud. Users are responsible for complying with applicable platform terms and copyright laws.
