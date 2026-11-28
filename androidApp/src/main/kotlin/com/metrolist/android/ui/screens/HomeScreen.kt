@@ -157,7 +157,11 @@ fun HomeScreen(
         if (networkState.connected) {
             flowOf(emptySet())
         } else {
-            database.dao().cachedAudioIds().map { it.toSet() }.distinctUntilChanged()
+                        database
+                .dao()
+                .cachedAudioIds()
+                .map { it.toSet() }
+                .distinctUntilChanged()
         }
     }.collectAsStateWithLifecycle(initialValue = emptySet())
     val isOffline = !networkState.connected
