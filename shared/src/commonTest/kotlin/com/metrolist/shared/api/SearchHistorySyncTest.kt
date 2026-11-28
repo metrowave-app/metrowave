@@ -38,6 +38,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SearchHistorySyncTest {
+    private val innerTubeFilters =
+        SearchFilter.entries - setOf(SearchFilter.ADDONS, SearchFilter.SPOTIFY, SearchFilter.YOUTUBE_MUSIC)
+
     @Test
     fun clearingHistoryCancelsWhenAccountChangesDuringFeedbackOrRead() =
         runTest {
@@ -111,13 +114,13 @@ class SearchHistorySyncTest {
 
             repository.search("artist lookup")
             repository.getSearchSummary("preview")
-            SearchFilter.entries.forEach { filter ->
+            innerTubeFilters.forEach { filter ->
                 repository.searchFiltered("track lookup", filter)
                 repository.searchFiltered("track lookup", filter, continuation = "next-page")
             }
             repository.getSearchSuggestions("unfinished query")
 
-            assertEquals(3 + SearchFilter.entries.size * 2, engine.requestHistory.size)
+            assertEquals(3 + innerTubeFilters.size * 2, engine.requestHistory.size)
             engine.requestHistory.forEach { assertAccountIdentity(it, expected = false) }
         }
 
@@ -130,7 +133,7 @@ class SearchHistorySyncTest {
 
                 repository.search("submitted search", recordSearchHistory = recordSearchHistory)
                 repository.getSearchSummary("submitted search", recordSearchHistory = recordSearchHistory)
-                SearchFilter.entries.forEach { filter ->
+                innerTubeFilters.forEach { filter ->
                     repository.searchFiltered("submitted search", filter, recordSearchHistory = recordSearchHistory)
                     repository.searchFiltered(
                         "submitted search",
@@ -140,7 +143,7 @@ class SearchHistorySyncTest {
                     )
                 }
 
-                assertEquals(2 + SearchFilter.entries.size * 2, engine.requestHistory.size)
+                assertEquals(2 + innerTubeFilters.size * 2, engine.requestHistory.size)
                 engine.requestHistory.forEach { assertAccountIdentity(it, expected = recordSearchHistory) }
             }
         }

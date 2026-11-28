@@ -49,8 +49,10 @@ object GlobalYouTube {
     val client = createHttpClient()
     val innerTube: InnerTube = InnerTube(client, logger = MetrolistInnerTubeLogger)
     internal val soundCloudCatalog = createSoundCloudCatalog()
-    val usesSoundCloud: Boolean get() = soundCloudCatalog != null
-    val repository: YouTubeRepository =
+    internal var repositoryOverrideForTest: YouTubeRepository? = null
+    val usesSoundCloud: Boolean get() = repository.usesSoundCloud
+    val repository: YouTubeRepository get() = repositoryOverrideForTest ?: defaultRepository
+    private val defaultRepository: YouTubeRepository =
         YouTubeRepository(
             innerTube,
             ::currentStreamResolver,
@@ -70,7 +72,7 @@ object GlobalYouTube {
     val regionApplied: SharedFlow<YouTubeLocale> = _regionApplied.asSharedFlow()
 
     fun updateCookie(cookie: String?) {
-        if (soundCloudCatalog != null) return
+        if (usesSoundCloud) return
         innerTube.cookie = cookie
         playbackSessionGenerationCounter.incrementAndGet()
     }
@@ -82,7 +84,7 @@ object GlobalYouTube {
         authUser: String,
         useLoginForBrowse: Boolean,
     ) {
-        if (soundCloudCatalog != null) return
+        if (usesSoundCloud) return
         innerTube.replaceSession(cookie, visitorData, dataSyncId, authUser, useLoginForBrowse)
         playbackSessionGenerationCounter.incrementAndGet()
     }

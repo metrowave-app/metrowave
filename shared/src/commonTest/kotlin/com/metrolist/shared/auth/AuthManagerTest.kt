@@ -2,11 +2,13 @@ package com.metrolist.shared.auth
 
 import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.innertubex.models.YouTubeLocale
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.parseAccountInfoResponse
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.russhwolf.settings.MapSettings
@@ -29,6 +31,7 @@ class AuthManagerTest {
 
     @BeforeTest
     fun setUp() {
+        GlobalYouTube.repositoryOverrideForTest = YouTubeRepository(GlobalYouTube.innerTube)
         Settings.replaceSharedForTest(Settings(MapSettings()))
     }
 
@@ -44,6 +47,7 @@ class AuthManagerTest {
             previousSession.useLoginForBrowse,
         )
         Settings.replaceSharedForTest(null)
+        GlobalYouTube.repositoryOverrideForTest = null
     }
 
     @Test

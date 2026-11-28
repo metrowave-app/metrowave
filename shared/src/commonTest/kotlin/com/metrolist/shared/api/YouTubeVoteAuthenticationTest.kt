@@ -3,6 +3,7 @@ package com.metrolist.shared.api
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.SongLikeState
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -29,6 +30,7 @@ import kotlin.test.assertTrue
 class YouTubeVoteAuthenticationTest {
     @BeforeTest
     fun setUp() {
+        GlobalYouTube.repositoryOverrideForTest = YouTubeRepository(GlobalYouTube.innerTube)
         Settings.replaceSharedForTest(Settings(MapSettings()))
     }
 
@@ -38,6 +40,7 @@ class YouTubeVoteAuthenticationTest {
         Settings.shared.dislikedSongIds = ""
         SongLikeState.refreshFromSettings()
         Settings.replaceSharedForTest(null)
+        GlobalYouTube.repositoryOverrideForTest = null
     }
 
     @Test

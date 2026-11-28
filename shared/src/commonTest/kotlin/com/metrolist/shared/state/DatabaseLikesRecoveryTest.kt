@@ -1,5 +1,6 @@
 package com.metrolist.shared.state
 
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.backup.LIKED_SONGS_SETTING_KEY
 import com.metrolist.shared.constants.DatabaseLikesRecoveryVersionKey
 import com.metrolist.shared.model.SongItem
@@ -29,6 +30,7 @@ class DatabaseLikesRecoveryTest {
     @BeforeTest
     fun setUp() =
         runTest {
+            GlobalYouTube.repositoryOverrideForTest = YouTubeRepository(GlobalYouTube.innerTube)
             previousSettings = Settings.sharedOverrideForTest()
             Settings.replaceSharedForTest(Settings(MapSettings()))
             SongLikeState.awaitPersistence()
@@ -40,6 +42,7 @@ class DatabaseLikesRecoveryTest {
         runTest {
             SongLikeState.awaitPersistence()
             Settings.replaceSharedForTest(previousSettings)
+            GlobalYouTube.repositoryOverrideForTest = null
             if (previousSettings != null) SongLikeState.refreshFromSettings()
         }
 

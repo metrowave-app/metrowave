@@ -154,6 +154,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 45
     env:
+      # The standard macOS runner runs out of heap during whole-program optimization.
+      ORG_GRADLE_PROJECT_metrowave.lowMemoryIosLink: 'true'
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
       LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
       GRADLE_OPTS: >-

@@ -466,6 +466,7 @@ class SongLikeStateTest {
     @BeforeTest
     fun setUp() =
         runTest {
+            GlobalYouTube.repositoryOverrideForTest = YouTubeRepository(GlobalYouTube.innerTube)
             previousSettings = Settings.sharedOverrideForTest()
             backing = MapSettings()
             Settings.replaceSharedForTest(Settings(backing))
@@ -482,6 +483,7 @@ class SongLikeStateTest {
                 SongLikeState.awaitPersistence()
             } finally {
                 Settings.replaceSharedForTest(previousSettings)
+                GlobalYouTube.repositoryOverrideForTest = null
                 if (previousSettings != null) SongLikeState.refreshFromSettings()
             }
         }

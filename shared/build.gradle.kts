@@ -299,6 +299,9 @@ kotlin {
             freeCompilerArgs += "-Xoverride-konan-properties=minVersion.ios=14.0"
         }
         iosTarget.binaries.framework {
+            if (providers.gradleProperty("metrowave.lowMemoryIosLink").orNull == "true") {
+                optimized = false
+            }
             baseName = "Shared"
             isStatic = true
             freeCompilerArgs += "-Xadd-light-debug=enable"
