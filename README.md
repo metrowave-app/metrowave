@@ -2,7 +2,7 @@
 
 <br>
 
-<img src="docs/metrowave-logo.svg" width="144" alt="MetroWave">
+<img src="assets/metrowave-logo.png" width="144" alt="MetroWave">
 
 # MetroWave
 

@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Metrolist
+Name=MetroWave
 Comment=YouTube Music desktop client
 Exec=/usr/bin/metrolist %u
 Icon=metrolist

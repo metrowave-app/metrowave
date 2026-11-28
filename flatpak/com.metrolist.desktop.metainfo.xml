@@ -3,17 +3,17 @@
   <id>com.metrolist.desktop</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
-  <name>Metrolist</name>
-  <summary>Stream and manage your YouTube Music library</summary>
+  <name>MetroWave</name>
+  <summary>Stream SoundCloud and manage your music library</summary>
 
   <description>
     <p>
-      Metrolist is a YouTube Music client for Linux. Browse, search and play
-      your YouTube Music library, manage playlists and play music in the
+      MetroWave is a SoundCloud client for Linux. Browse, search and play
+      SoundCloud tracks, manage playlists and play music in the
       background.
     </p>
     <ul>
-      <li>Browse and search your YouTube Music library</li>
+      <li>Browse and search SoundCloud</li>
       <li>Create and edit playlists</li>
       <li>Listen in the background or offline</li>
       <li>MPRIS controls, system tray integration and desktop integration</li>

@@ -611,7 +611,7 @@ tasks.named<ProcessResources>("jvmProcessResources") {
     dependsOn(generateSentryDebugMetaProperties)
     from(sentryDebugMetaProperties)
     from(layout.projectDirectory.dir("src/desktopMain/resources")) {
-        include("logo.svg", "logo.png", "logo_dark.png", "logo.icns", "nucleus/nucleus-app.properties")
+        include("logo.png", "logo_dark.png", "logo.icns", "nucleus/nucleus-app.properties")
     }
 }
 
@@ -760,7 +760,7 @@ compose.desktop {
                 } else {
                     versionComponents.joinToString(".")
                 }
-            description = "Metrolist"
+            description = "MetroWave"
             copyright = "© 2026 Metrolist"
             vendor = "MetrolistGroup"
 
@@ -816,7 +816,7 @@ compose.desktop {
                     extraKeysRawXml =
                         """
                         <key>NSLocalNetworkUsageDescription</key>
-                        <string>Metrolist uses the local network to find and control casting devices.</string>
+                        <string>MetroWave uses the local network to find and control casting devices.</string>
                         <key>NSBonjourServices</key>
                         <array>
                             <string>_fcast._tcp</string>
@@ -826,7 +826,7 @@ compose.desktop {
                         <array>
                             <dict>
                                 <key>CFBundleURLName</key>
-                                <string>Metrolist URL</string>
+                                <string>MetroWave URL</string>
                                 <key>CFBundleURLSchemes</key>
                                 <array>
                                     <string>metrolist</string>
@@ -838,7 +838,7 @@ compose.desktop {
                 }
                 iconFile.set(project.file("src/desktopMain/resources/logo.icns"))
                 dmgPackageVersion = packageVersion
-                dockName = "Metrolist"
+                dockName = "MetroWave"
             }
         }
     }

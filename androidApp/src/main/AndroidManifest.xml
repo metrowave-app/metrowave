@@ -261,7 +261,7 @@
             android:name=".MainActivityArcticHaze"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_arctic_haze"
+            android:icon="@mipmap/ic_launcher"
             android:label="${appLabel}"
             android:targetActivity="com.metrolist.android.MainActivity">
             <intent-filter>
@@ -279,7 +279,7 @@
             android:name=".MainActivityLavenderLeap"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_lavender_leap"
+            android:icon="@mipmap/ic_launcher"
             android:label="${appLabel}"
             android:targetActivity="com.metrolist.android.MainActivity">
             <intent-filter>
@@ -297,7 +297,7 @@
             android:name=".MainActivityMetromallow"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_metromallow"
+            android:icon="@mipmap/ic_launcher"
             android:label="${appLabel}"
             android:targetActivity="com.metrolist.android.MainActivity">
             <intent-filter>
@@ -315,7 +315,7 @@
             android:name=".MainActivityPrideSpecial"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_pride_special"
+            android:icon="@mipmap/ic_launcher"
             android:label="${appLabel}"
             android:targetActivity="com.metrolist.android.MainActivity">
             <intent-filter>
@@ -351,7 +351,7 @@
             android:name=".MainActivityKayeStatic"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_kaye_static"
+            android:icon="@mipmap/ic_launcher"
             android:label="${appLabel}"
             android:targetActivity="com.metrolist.android.MainActivity">
             <intent-filter>
@@ -369,7 +369,7 @@
             android:name=".MainActivityZenithBlack"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_zenith_black"
+            android:icon="@mipmap/ic_launcher"
             android:label="${appLabel}"
             android:targetActivity="com.metrolist.android.MainActivity">
             <intent-filter>
@@ -387,7 +387,7 @@
             android:name=".MainActivityZenithWhite"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_zenith_white"
+            android:icon="@mipmap/ic_launcher"
             android:label="${appLabel}"
             android:targetActivity="com.metrolist.android.MainActivity">
             <intent-filter>
@@ -405,7 +405,7 @@
             android:name=".MainActivityGradient"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_gradient"
+            android:icon="@mipmap/ic_launcher"
             android:label="${appLabel}"
             android:targetActivity="com.metrolist.android.MainActivity">
             <intent-filter>
