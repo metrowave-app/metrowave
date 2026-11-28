@@ -72,6 +72,10 @@ jobs:
       - name: Build iOS
         run: |
           chmod +x gradlew
+          sysctl hw.memsize
+          # Xcode invokes Gradle itself; configure its heap before archiving.
+          mkdir -p "$HOME/.gradle"
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8' 'org.gradle.workers.max=1' 'org.gradle.parallel=false' 'kotlin.native.jvmArgs=-Xmx5g' > "$HOME/.gradle/gradle.properties"
           bash scripts/build_ios.sh --ipa
 
       - name: Prepare IPA
