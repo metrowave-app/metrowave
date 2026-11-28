@@ -226,17 +226,17 @@ fun AboutScreen(
             )
 
             CollaboratorsList(
-                contributors = AboutContributors.leads,
+                contributors = listOf(AboutContributors.developer),
                 text = text,
-                title = text.leadsSection,
+                title = text.developerRole,
                 avatarSize = 64.dp,
                 colorScheme = colorScheme,
                 onContributorClick = { selectedContributor = it },
-                onContributorLongClick = onContributorLongClick,
+                onContributorLongClick = null,
             )
 
             CollaboratorsList(
-                contributors = AboutContributors.collaborators,
+                contributors = AboutContributors.leads + AboutContributors.collaborators,
                 text = text,
                 colorScheme = colorScheme,
                 onContributorClick = { selectedContributor = it },
@@ -309,7 +309,6 @@ private fun AppHeaderCard(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .logoStripes(logo, colorScheme.primary.copy(alpha = 0.08f))
                     .padding(horizontal = 24.dp, vertical = 28.dp),
         ) {
             Surface(
@@ -321,8 +320,7 @@ private fun AppHeaderCard(
                 Image(
                     painter = logo,
                     contentDescription = stringResource(Res.string.app_name),
-                    colorFilter = ColorFilter.tint(colorScheme.onPrimaryContainer, BlendMode.SrcIn),
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
 
@@ -358,35 +356,6 @@ private fun AppHeaderCard(
         }
     }
 }
-
-private fun Modifier.logoStripes(
-    logo: Painter,
-    tint: Color,
-): Modifier =
-    drawWithCache {
-        val iconSize = 20.dp.toPx()
-        val columnSpacing = 36.dp.toPx()
-        val rowSpacing = 56.dp.toPx()
-        val colorFilter = ColorFilter.tint(tint, BlendMode.SrcIn)
-        val reach = size.width + size.height
-        onDrawBehind {
-            clipRect {
-                rotate(-45f) {
-                    var row = 0
-                    var y = center.y - reach
-                    while (y < center.y + reach) {
-                        var x = center.x - reach + if (row % 2 == 0) 0f else columnSpacing / 2
-                        while (x < center.x + reach) {
-                            translate(x, y) { with(logo) { draw(Size(iconSize, iconSize), colorFilter = colorFilter) } }
-                            x += columnSpacing
-                        }
-                        y += rowSpacing
-                        row++
-                    }
-                }
-            }
-        }
-    }
 
 @Composable
 private fun InfoBadge(

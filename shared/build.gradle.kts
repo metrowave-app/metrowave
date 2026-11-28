@@ -336,6 +336,7 @@ kotlin {
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.client.encoding)
+                implementation(libs.ktor.client.logging)
                 implementation(libs.ktor.client.websockets)
                 implementation(libs.ktor.serialization.json)
 
@@ -395,7 +396,6 @@ kotlin {
                 dependencies {
                     implementation(project(":listenTogetherProto"))
                     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
-                    implementation(libs.ktor.client.logging)
                     implementation(libs.ktor.client.cio)
                     implementation(libs.okhttp)
                 }

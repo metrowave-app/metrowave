@@ -80,6 +80,7 @@ import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.ui.crash.CrashLogsScreen
 import com.metrolist.shared.ui.listentogether.listenTogetherPresentationMessages
 import com.metrolist.shared.ui.mobile.IosLoginScreen
+import com.metrolist.shared.ui.mobile.IosSpotifyLoginScreen
 import com.metrolist.shared.ui.mobile.MobileApp
 import com.metrolist.shared.ui.mobile.iosLyricsShareAction
 import com.metrolist.shared.ui.mobile.pickIosPlaylistCover
@@ -543,6 +544,9 @@ fun MetrolistIOSApp() {
                     },
                     formatHistoryMonth = { formatHistoryMonth(it) },
                     oauthCallbackUrls = oauthCallbackUrls,
+                    spotifyLogin = { busy, error, clearError, onCookie, onClose ->
+                        IosSpotifyLoginScreen(busy, error, clearError, onCookie, onClose)
+                    },
                     loginContent = { switching, onBack, onComplete, onTokenLogin ->
                         IosLoginScreen(switching, onBack, onComplete, onTokenLogin)
                     },

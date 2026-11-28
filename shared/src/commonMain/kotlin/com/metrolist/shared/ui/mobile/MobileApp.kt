@@ -265,6 +265,7 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsHost
 import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
 import com.metrolist.shared.ui.settings.SharedSettingsHost
 import com.metrolist.shared.ui.settings.SharedSettingsScreen
+import com.metrolist.shared.ui.settings.SpotifyLoginContent
 import com.metrolist.shared.ui.settings.applyIosAppLanguage
 import com.metrolist.shared.ui.settings.rememberIosAppIconActions
 import com.metrolist.shared.ui.settings.rememberIosFontActions
@@ -334,6 +335,7 @@ fun MobileApp(
     formatHistoryMonth: (Long) -> String,
     oauthCallbackUrls: Flow<String> = emptyFlow(),
     initialSettingsPage: SettingsPageId? = null,
+    spotifyLogin: SpotifyLoginContent? = null,
     loginContent: @Composable (
         isSwitchingChannel: Boolean,
         onBack: () -> Unit,
@@ -1348,6 +1350,10 @@ fun MobileApp(
                                     host =
                                         SharedIntegrationsHost(
                                             platform = SettingsPlatform.IOS,
+                                            spotifyLogin = spotifyLogin,
+                                            onPlaySpotify = { tracks ->
+                                                tracks.firstOrNull()?.let { playbackController.play(it, tracks) }
+                                            },
                                             onClose = ::back,
                                             bottomContentPadding = padding.calculateBottomPadding(),
                                             discordLoginInProgress = account.loginInProgress,

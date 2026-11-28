@@ -94,7 +94,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.api.addons.BitChordAddons
-import com.metrolist.shared.api.spotifyTrackSearch
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.bitchord_addons
 import com.metrolist.shared.generated.resources.explicit
@@ -1029,7 +1028,7 @@ private fun SearchResultsList(
                                         listOf(SearchFilter.SONG, SearchFilter.ARTIST, SearchFilter.ALBUM, SearchFilter.COMMUNITY_PLAYLIST),
                                     )
                                     add(SearchFilter.YOUTUBE_MUSIC)
-                                    if (spotifyTrackSearch != null) add(SearchFilter.SPOTIFY)
+                                    add(SearchFilter.SPOTIFY)
                                     if (BitChordAddons.installed.any { it.enabled }) add(SearchFilter.ADDONS)
                                 }
                             } else {

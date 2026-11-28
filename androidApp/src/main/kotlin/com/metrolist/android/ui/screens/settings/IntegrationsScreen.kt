@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.spotifyimport.SpotifyLoginScreen
 import com.metrolist.android.ui.screens.rememberDeviceConnectSettingsHost
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.openDiscordUrl
@@ -62,6 +63,10 @@ fun IntegrationsScreen(
         host =
             SharedIntegrationsHost(
                 platform = SettingsPlatform.ANDROID,
+                spotifyLogin = { busy, error, clearError, onCookie, onClose ->
+                    SpotifyLoginScreen(busy, error, clearError, onCookie, onClose)
+                },
+                onPlaySpotify = { tracks -> playerConnection?.playQueue(tracks, finite = true) },
                 onClose = onNavigateBack,
                 bottomContentPadding = LocalMiniPlayerBottomInset.current,
                 initialPage = initialPage,

@@ -47,7 +47,6 @@ import com.metrolist.shared.generated.resources.credits_creator_section
 import com.metrolist.shared.generated.resources.credits_desktop_developer
 import com.metrolist.shared.generated.resources.credits_desktop_lead
 import com.metrolist.shared.generated.resources.credits_leads_section
-import com.metrolist.shared.generated.resources.credits_license_desc
 import com.metrolist.shared.generated.resources.credits_license_name
 import com.metrolist.shared.generated.resources.credits_lyrics_ui_services
 import com.metrolist.shared.generated.resources.credits_macos_developer
@@ -55,6 +54,8 @@ import com.metrolist.shared.generated.resources.credits_multiplatform_developer
 import com.metrolist.shared.generated.resources.credits_wearos_designer
 import com.metrolist.shared.generated.resources.credits_windows_developer
 import com.metrolist.shared.generated.resources.discord_rpc_title
+import com.metrolist.shared.generated.resources.metrowave_developer
+import com.metrolist.shared.generated.resources.metrowave_upstream_credit
 import com.metrolist.shared.generated.resources.open_github_profile
 import com.metrolist.shared.generated.resources.open_website
 import com.metrolist.shared.generated.resources.sponsor_developer
@@ -74,6 +75,7 @@ fun rememberAboutScreenText(): AboutScreenText =
         leadsSection = sharedStringResource(Res.string.credits_leads_section),
         collaborators = sharedStringResource(Res.string.credits_collaborators_section),
         creatorRole = sharedStringResource(Res.string.credits_creator),
+        developerRole = sharedStringResource(Res.string.metrowave_developer),
         androidLeadRole = sharedStringResource(Res.string.credits_android_lead),
         desktopLeadRole = sharedStringResource(Res.string.credits_desktop_lead),
         discordRichPresenceRole = sharedStringResource(Res.string.discord_rpc_title),
@@ -89,11 +91,12 @@ fun rememberAboutScreenText(): AboutScreenText =
         telegram = sharedStringResource(Res.string.brand_telegram),
         github = sharedStringResource(Res.string.brand_github),
         license = sharedStringResource(Res.string.credits_license_name),
-        licenseDescription = sharedStringResource(Res.string.credits_license_desc),
+        licenseDescription = sharedStringResource(Res.string.metrowave_upstream_credit),
     )
 
 enum class AboutContributorRole {
     CREATOR,
+    DEVELOPER,
     ANDROID_LEAD,
     DESKTOP_LEAD,
     DISCORD_RICH_PRESENCE,
@@ -137,12 +140,18 @@ data class AboutContributor(
 object AboutContributors {
     val lead: AboutContributor =
         AboutContributor(
-            name = "Mo Agamy",
+            name = "szponciciel00",
             role = AboutContributorRole.CREATOR,
-            githubHandle = "mostafaalagamy",
-            sponsorUrl = "https://buymeacoffee.com/mostafaalagamy",
+            githubHandle = "szponciciel00",
             avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
-            favoriteSongVideoId = "Mh2JWGWvy_Y",
+        )
+
+    val developer =
+        AboutContributor(
+            name = "Enlvis",
+            role = AboutContributorRole.DEVELOPER,
+            customAvatarUrl = "https://raw.githubusercontent.com/metrowave-app/metrowave/main/assets/metrowave-logo.png",
+            avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
         )
 
     val leads: List<AboutContributor> =
@@ -226,7 +235,7 @@ object AboutContributors {
             ),
         ).sortedBy { it.name.lowercase() }
 
-    val all: List<AboutContributor> = listOf(lead) + leads + collaborators
+    val all: List<AboutContributor> = listOf(lead, developer) + leads + collaborators
 }
 
 enum class AboutCommunityLinkKind {
@@ -243,13 +252,11 @@ data class AboutCommunityLink(
 
 val aboutCommunityLinks: List<AboutCommunityLink> =
     listOf(
-        AboutCommunityLink(AboutCommunityLinkKind.DISCORD, "https://discord.com/invite/zrdbeRG2Mt"),
-        AboutCommunityLink(AboutCommunityLinkKind.TELEGRAM, "https://t.me/metrolistapp"),
-        AboutCommunityLink(AboutCommunityLinkKind.REPOSITORY, "https://github.com/MetrolistGroup/Metrolist"),
+        AboutCommunityLink(AboutCommunityLinkKind.REPOSITORY, "https://github.com/metrowave-app/metrowave"),
     )
 
 val aboutLicenseLink: AboutCommunityLink =
-    AboutCommunityLink(AboutCommunityLinkKind.LICENSE, "https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE")
+    AboutCommunityLink(AboutCommunityLinkKind.LICENSE, "https://github.com/metrowave-app/metrowave/blob/main/LICENSE")
 
 data class AboutScreenText(
     val title: String,
@@ -257,6 +264,7 @@ data class AboutScreenText(
     val leadsSection: String,
     val collaborators: String,
     val creatorRole: String,
+    val developerRole: String,
     val androidLeadRole: String,
     val desktopLeadRole: String,
     val discordRichPresenceRole: String,
@@ -277,6 +285,7 @@ data class AboutScreenText(
     fun roleLabel(role: AboutContributorRole): String =
         when (role) {
             AboutContributorRole.CREATOR -> creatorRole
+            AboutContributorRole.DEVELOPER -> developerRole
             AboutContributorRole.ANDROID_LEAD -> androidLeadRole
             AboutContributorRole.DESKTOP_LEAD -> desktopLeadRole
             AboutContributorRole.DISCORD_RICH_PRESENCE -> discordRichPresenceRole
@@ -333,6 +342,7 @@ fun AuthorInfoSheet(
     val roleLabel =
         when (contributor.role) {
             AboutContributorRole.CREATOR -> sharedStringResource(Res.string.credits_creator)
+            AboutContributorRole.DEVELOPER -> sharedStringResource(Res.string.metrowave_developer)
             AboutContributorRole.ANDROID_LEAD -> sharedStringResource(Res.string.credits_android_lead)
             AboutContributorRole.DESKTOP_LEAD -> sharedStringResource(Res.string.credits_desktop_lead)
             AboutContributorRole.DISCORD_RICH_PRESENCE -> sharedStringResource(Res.string.discord_rpc_title)

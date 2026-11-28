@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.auth.DesktopDiscordLogin
+import com.metrolist.desktop.spotifyimport.SpotifyLoginDialog
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.DiscordRpcState
@@ -67,6 +68,10 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                 host =
                     SharedIntegrationsHost(
                         platform = SettingsPlatform.DESKTOP,
+                        spotifyLogin = { busy, error, _, onCookie, onClose ->
+                            SpotifyLoginDialog(busy, error != null, onClose, onCookie)
+                        },
+                        onPlaySpotify = { tracks -> tracks.firstOrNull()?.let { PlayerState.playTrack(it, tracks) } },
                         onClose = close,
                         initialPage = UiState.integrationsInitialPage,
                         playbackPosition = PlayerState.playbackPosition,

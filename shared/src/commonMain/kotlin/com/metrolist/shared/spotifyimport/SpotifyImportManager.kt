@@ -6,10 +6,14 @@ import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
+import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import meow.nyx.spotlib.AccountProfile
 import meow.nyx.spotlib.PlaylistMeta
 import meow.nyx.spotlib.PlaylistSource
 import meow.nyx.spotlib.SpotifyAuthException
@@ -18,13 +22,15 @@ import meow.nyx.spotlib.SpotifyException
 import meow.nyx.spotlib.SpotifySession
 import meow.nyx.spotlib.SpotifySessionExpiredException
 import meow.nyx.spotlib.TrackItem
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.Volatile
 
 class SpotifyImportManager(
     private val clientFactory: () -> SpotifyClient,
     private val loadStoredSession: () -> String? = { null },
     private val saveStoredSession: (String) -> Unit = {},
 ) : AutoCloseable {
+    private val sessionLock = SynchronizedObject()
+
     @Volatile
     private var client: SpotifyClient? = null
 
@@ -33,12 +39,14 @@ class SpotifyImportManager(
 
     private var sessionGeneration = 0L
 
+    internal val generation: Long get() = synchronized(sessionLock) { sessionGeneration }
+
     val isAuthenticated: Boolean get() = client != null
 
     suspend fun authenticate(spDc: String) {
         require(spDc.isNotBlank()) { "Spotify login did not return a session cookie" }
         val generation =
-            synchronized(this) {
+            synchronized(sessionLock) {
                 check(!closed) { "Spotify import is closed" }
                 ++sessionGeneration
             }
@@ -47,7 +55,7 @@ class SpotifyImportManager(
             candidate.loginWithSession(spDc)
             var installed = false
             val previous =
-                synchronized(this) {
+                synchronized(sessionLock) {
                     check(!closed) { "Spotify import is closed" }
                     if (generation != sessionGeneration) {
                         null
@@ -72,6 +80,28 @@ class SpotifyImportManager(
             throw error
         }
     }
+
+    internal suspend fun searchTracks(
+        query: String,
+        offset: Int,
+    ): SpotifySearchPage =
+        withAuthenticatedClient("Spotify search failed") { it.searchTracks(query, offset).also { _ -> persistSessionIfCurrent(it) } }
+
+    suspend fun profile(): AccountProfile =
+        withAuthenticatedClient("Loading Spotify profile failed") { it.profile().also { _ -> persistSessionIfCurrent(it) } }
+
+    suspend fun libraryPage(
+        playlist: PlaylistMeta,
+        offset: Int,
+    ): Pair<List<TrackItem>, Int?> =
+        withAuthenticatedClient("Loading Spotify tracks failed") { active ->
+            val (tracks, next) = active.libraryPage(playlist, offset)
+            persistSessionIfCurrent(active)
+            tracks.filter { it.type.equals("Track", ignoreCase = true) && !it.isLocal && it.name.isNotBlank() } to next
+        }
+
+    suspend fun topTracks(): List<TrackItem> =
+        withAuthenticatedClient("Loading Spotify top tracks failed") { it.topTracks().also { _ -> persistSessionIfCurrent(it) } }
 
     suspend fun loadPlaylists(): List<PlaylistMeta> =
         withAuthenticatedClient("Loading playlists failed") { active ->
@@ -146,7 +176,7 @@ class SpotifyImportManager(
 
     suspend fun restorePersistedSession(): Boolean {
         val generation =
-            synchronized(this) {
+            synchronized(sessionLock) {
                 check(!closed) { "Spotify import is closed" }
                 if (client != null) return true
                 sessionGeneration
@@ -168,7 +198,7 @@ class SpotifyImportManager(
             candidate.ensureAuth()
             var installed = false
             val previous =
-                synchronized(this) {
+                synchronized(sessionLock) {
                     check(!closed) { "Spotify import is closed" }
                     if (generation != sessionGeneration || client != null) {
                         null
@@ -201,7 +231,7 @@ class SpotifyImportManager(
 
     fun logout() {
         val previous =
-            synchronized(this) {
+            synchronized(sessionLock) {
                 sessionGeneration++
                 client.also {
                     client = null
@@ -213,7 +243,7 @@ class SpotifyImportManager(
 
     override fun close() {
         val closingClient =
-            synchronized(this) {
+            synchronized(sessionLock) {
                 closed = true
                 sessionGeneration++
                 client.also { client = null }
@@ -246,7 +276,7 @@ class SpotifyImportManager(
     ) {
         if (error is SpotifySessionExpiredException) {
             val expiredClient =
-                synchronized(this) {
+                synchronized(sessionLock) {
                     client.takeIf { it === active }?.also {
                         sessionGeneration++
                         client = null
@@ -271,7 +301,7 @@ class SpotifyImportManager(
     }
 
     private fun persistSessionIfCurrent(active: SpotifyClient) {
-        synchronized(this) {
+        synchronized(sessionLock) {
             if (!closed && client === active) {
                 saveStoredSession(sessionJson.encodeToString(active.session))
             }
@@ -279,7 +309,7 @@ class SpotifyImportManager(
     }
 
     private fun clearStoredSessionIfCurrent(generation: Long) {
-        synchronized(this) {
+        synchronized(sessionLock) {
             if (!closed && generation == sessionGeneration && client == null) saveStoredSession("")
         }
     }
@@ -331,11 +361,11 @@ class SpotifyImportManager(
 }
 
 object SpotifyImportOperationGate {
-    private val active = AtomicBoolean()
+    private val active = atomic(false)
 
     fun tryStart(): Boolean = active.compareAndSet(false, true)
 
     fun finish() {
-        active.set(false)
+        active.value = false
     }
 }

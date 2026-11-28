@@ -24,10 +24,15 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -148,6 +153,7 @@ actual object SoundCloudCatalog {
     private val links by lazy { http.config { followRedirects = false } }
     private val api by lazy { SoundCloudWebClient(http) }
     private val lock = Mutex()
+    private val resolving = mutableMapOf<String, CompletableDeferred<JsonObject>>()
     private val resolved = mutableMapOf<String, Pair<TimeMark, JsonObject>>()
     private var locale = ""
     private var region = ""
@@ -165,17 +171,39 @@ actual object SoundCloudCatalog {
         refresh: Boolean = false,
     ): JsonObject {
         val url = requireNotNull(soundCloudUrl(id))
-        if (!refresh) {
-            lock.withLock {
-                resolved[url]?.takeIf { it.first.elapsedNow() < 2.minutes }?.let { return it.second }
+        while (true) {
+            val request = CompletableDeferred<JsonObject>()
+            val pending =
+                lock.withLock {
+                    if (!refresh) resolved[url]?.takeIf { it.first.elapsedNow() < 2.minutes }?.let { return it.second }
+                    resolving.getOrPut(url) { request }
+                }
+            if (pending !== request) {
+                try {
+                    return pending.await()
+                } catch (_: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    lock.withLock { if (resolving[url] === pending) resolving.remove(url) }
+                    continue
+                }
+            }
+            try {
+                val data = api.get("$SOUNDCLOUD_API/resolve", "url" to url).jsonObject
+                lock.withLock {
+                    if (resolved.size >= 64) resolved.remove(resolved.keys.first())
+                    resolved[url] = TimeSource.Monotonic.markNow() to data
+                }
+                request.complete(data)
+                return data
+            } catch (error: Throwable) {
+                request.completeExceptionally(error)
+                throw error
+            } finally {
+                withContext(NonCancellable) {
+                    lock.withLock { if (resolving[url] === request) resolving.remove(url) }
+                }
             }
         }
-        val data = api.get("$SOUNDCLOUD_API/resolve", "url" to url).jsonObject
-        lock.withLock {
-            if (resolved.size >= 64) resolved.remove(resolved.keys.first())
-            resolved[url] = TimeSource.Monotonic.markNow() to data
-        }
-        return data
     }
 
     private suspend fun page(

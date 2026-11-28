@@ -1,7 +1,6 @@
 package meow.nyx.spotlib
 
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
+import kotlin.time.Clock
 
 internal object Totp {
     private const val SECRET = ",7/*F(\"rLJ2oxaKL^f+E1xvP@N"
@@ -10,9 +9,9 @@ internal object Totp {
 
     fun version(): Int = VERSION
 
-    fun code(nowEpochMillis: Long = System.currentTimeMillis()): String {
+    fun code(nowEpochMillis: Long = Clock.System.now().toEpochMilliseconds()): String {
         val bytes = SECRET.mapIndexed { index, character -> character.code xor (index % 33 + 9) }
-        val raw = bytes.joinToString("").toByteArray(Charsets.UTF_8)
+        val raw = bytes.joinToString("").encodeToByteArray()
         val key = base32Decode(base32Encode(raw))
         return hotp(key, nowEpochMillis / 1000 / PERIOD_SECONDS)
     }
@@ -21,11 +20,9 @@ internal object Totp {
         key: ByteArray,
         counter: Long,
     ): String {
-        val mac = Mac.getInstance("HmacSHA1")
-        mac.init(SecretKeySpec(key, "HmacSHA1"))
         val data = ByteArray(8)
         for (index in 0 until 8) data[7 - index] = ((counter shr (8 * index)) and 0xFF).toByte()
-        val digest = mac.doFinal(data)
+        val digest = spotifyHmacSha1(key, data)
         val offset = digest[digest.size - 1].toInt() and 0x0F
         val binary =
             ((digest[offset].toInt() and 0x7F) shl 24) or
@@ -70,3 +67,8 @@ internal object Totp {
         return output.toByteArray()
     }
 }
+
+internal expect fun spotifyHmacSha1(
+    key: ByteArray,
+    data: ByteArray,
+): ByteArray

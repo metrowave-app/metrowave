@@ -721,7 +721,9 @@
     <!-- Translators: Label for credits desktop lead in the About screen. -->
     <string name="credits_desktop_lead">Lead desktop developer</string>
     <!-- Translators: Label for credits creator in the About screen. -->
-    <string name="credits_creator">Creator of Metrolist</string>
+    <string name="credits_creator">Creator of MetroWave</string>
+    <string name="metrowave_developer">Developer</string>
+    <string name="metrowave_upstream_credit">MetroWave is based on Metrolist, created by Mo Agamy. Licensed under GPL-3.0.</string>
     <!-- Translators: Heading for Rich Presence in the Discord integration. -->
     <string name="discord_rpc_title" translatable="false">Discord Rich Presence</string>
     <!-- Translators: Label for credits android developer in the About screen. -->
@@ -1328,6 +1330,17 @@
     <!-- Translators: Supporting text beneath the YouTube playlist option; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Supporting text beneath the spotify playlist option; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Imperative action label for sign in in the Spotify playlist import. -->
+
+    <string name="spotify_integration_description">Connect Spotify to browse your playlists and liked songs. MetroWave finds playable recordings on YouTube Music.</string>
+    <string name="spotify_search_toggle">Prefer Spotify for song search</string>
+    <string name="spotify_home_toggle">Show Spotify top tracks on Home</string>
+    <string name="spotify_top_tracks">Your top tracks on Spotify</string>
+    <string name="spotify_save_loaded">Save loaded tracks as a playlist</string>
+    <string name="spotify_saved_tracks">Playlist saved to your library</string>
+    <string name="spotify_play_loaded">Play loaded tracks</string>
+    <string name="spotify_load_more_tracks">Load more tracks</string>
+    <string name="spotify_no_recording">No playable recording found</string>
+    <string name="spotify_library_load_failed">Couldn’t load Spotify. Try again or sign in again.</string>
     <string name="spotify_sign_in">Sign in to Spotify</string>
     <!-- Translators: Imperative action label for sign in again in the Spotify playlist import. -->
     <string name="spotify_sign_in_again">Sign in again</string>

@@ -32,7 +32,7 @@ MetroWave is built around SoundCloud, with a familiar music player experience an
 
 - **SoundCloud built in** — search tracks, explore recommendations and charts, and open supported SoundCloud links.
 - **Material 3 Expressive** — a modern interface with a customizable player experience.
-- **Music search** — use the YouTube Music filter to find playable songs or paste a Spotify track link into search. Android and desktop also have a Spotify text-search filter. Recording matching uses title, artist and duration, adapted from [Meld](https://github.com/JustNotesa/Meld).
+- **Spotify integration** — connect your account from Integrations to browse liked songs and playlists, or enable Spotify results in Search and top tracks on Home. MetroWave matches recordings to YouTube Music using title, artist and duration, adapted from [Meld](https://github.com/JustNotesa/Meld).
 - **Listening history** — revisit recently played music.
 - **Extensible playback** — connect additional music sources through optional add-ons.
 - **Multiplatform** — built with Kotlin and Compose Multiplatform for Android and experimental iOS support.

@@ -60,6 +60,7 @@ import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.import_provider_spotify
 import com.metrolist.shared.generated.resources.playlists
 import com.metrolist.shared.generated.resources.songs
+import com.metrolist.shared.generated.resources.spotify_top_tracks
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.AlbumTiny
@@ -93,6 +94,9 @@ import com.metrolist.shared.playlist.LibraryDeletionTracker
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlistimport.SpotifyUrlPlaylistImporter
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.spotifyimport.spotifyAccount
+import com.metrolist.shared.spotifyimport.spotifyTrackSearch
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
@@ -124,6 +128,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
@@ -140,6 +145,8 @@ import meow.nyx.spotlib.TrackItem
 import org.jetbrains.compose.resources.getString
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 internal const val SMALL_RESPONSE_LIMIT = 2 * 1024 * 1024
 internal const val PLAYER_NEXT_RESPONSE_LIMIT = 4 * 1024 * 1024
@@ -1681,7 +1688,12 @@ class YouTubeRepository(
         )
     }
 
+    private val spotifyMatches = LinkedHashMap<String, SongItem>()
+    private val spotifyMatchesLock = Mutex()
+
     private suspend fun spotifyRecording(track: TrackItem): SongItem? {
+        val key = track.uri
+        if (key.isNotBlank()) spotifyMatchesLock.withLock { spotifyMatches[key] }?.let { return it }
         val terms = (track.artists.take(1) + track.name).joinToString(" ")
         val songs =
             searchOperations
@@ -1689,7 +1701,47 @@ class YouTubeRepository(
                 ?.items
                 .orEmpty()
                 .filterIsInstance<SongItem>()
-        return SpotifyRecordingMatcher.closest(track, songs)
+        val match = SpotifyRecordingMatcher.closest(track, songs) ?: return null
+        if (key.isNotBlank()) {
+            spotifyMatchesLock.withLock {
+                if (spotifyMatches.size >= 256) spotifyMatches.remove(spotifyMatches.keys.first())
+                spotifyMatches[key] = match
+            }
+        }
+        return match
+    }
+
+    suspend fun resolveSpotifyTracks(tracks: List<TrackItem>): List<SongItem> =
+        coroutineScope {
+            tracks
+                .chunked(4)
+                .flatMap { batch ->
+                    batch.map { track -> async { spotifyRecording(track) } }.awaitAll().filterNotNull()
+                }.let { BlockedContent.filterSongs(it) }
+        }
+
+    private val spotifyHomeLock = Mutex()
+    private var spotifyHomeCache: Pair<List<SongItem>, TimeMark>? = null
+    private var spotifyHomeGeneration = -1L
+
+    suspend fun spotifyHomeSection(): HomeSection? {
+        if (!Settings.shared.spotifyHomeEnabled || Settings.shared.spotifySession.isBlank()) return null
+        val generation = spotifyAccount.generation
+        val songs =
+            spotifyHomeLock.withLock {
+                val cached = spotifyHomeCache?.takeIf { spotifyHomeGeneration == generation && it.second.elapsedNow().inWholeMinutes < 10 }
+                if (cached != null) return@withLock cached.first
+                val matched = resolveSpotifyTracks(spotifyAccount.topTracks())
+                spotifyHomeCache = matched to
+                    TimeSource.Monotonic
+                        .markNow()
+                spotifyHomeGeneration = generation
+                matched
+            }
+        if (generation != spotifyAccount.generation || !Settings.shared.spotifyHomeEnabled) return null
+        return songs.takeIf { it.isNotEmpty() }?.let {
+            HomeSection(getString(Res.string.spotify_top_tracks), it, isPersonal = true)
+        }
     }
 
     suspend fun getSearchSummary(
@@ -1704,6 +1756,12 @@ class YouTubeRepository(
                 return SearchSummaryPage(
                     listOf(SearchSummary(getString(Res.string.import_provider_spotify), songs)).filter { it.items.isNotEmpty() },
                 )
+            }
+        }
+        if (wasConnected && Settings.shared.spotifySearchEnabled && Settings.shared.spotifySession.isNotBlank()) {
+            val songs = soundCloudOrNull { resolveSpotifyTracks(spotifyTrackSearch(query, 0).tracks) }.orEmpty().distinctBy { it.id }
+            if (songs.isNotEmpty()) {
+                return SearchSummaryPage(listOf(SearchSummary(getString(Res.string.import_provider_spotify), songs)))
             }
         }
         val remote =
@@ -1795,23 +1853,9 @@ class YouTubeRepository(
                     ?: SearchResultPage(emptyList(), onlineSearchFailed = true)
             }
             if (filter == SearchFilter.SPOTIFY) {
-                val search = requireNotNull(spotifyTrackSearch)
-                val offset = continuation?.toInt() ?: 0
-                val tracks = search(query, offset)
-                val matched =
-                    tracks.chunked(2).flatMap { batch ->
-                        coroutineScope {
-                            batch
-                                .map { track ->
-                                    async { spotifyRecording(track) }
-                                }.awaitAll()
-                                .filterNotNull()
-                        }
-                    }
-                return SearchResultPage(
-                    BlockedContent.filterItems(matched.distinctBy { it.id }),
-                    if (tracks.size == 6) (offset + 6).toString() else null,
-                )
+                val offset = continuation?.toInt()?.also { require(it >= 0) } ?: 0
+                val page = spotifyTrackSearch(query, offset)
+                return SearchResultPage(resolveSpotifyTracks(page.tracks).distinctBy { it.id }, page.nextOffset?.toString())
             }
         }
         if (filter == SearchFilter.ADDONS && PlaybackNetworkStateStore.current.connected) {

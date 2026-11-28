@@ -66,6 +66,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -203,6 +204,18 @@ class HomeViewModel(
         MutableStateFlow(
             HomeUiState(isLoading = true, isRestoringCache = true, speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned),
         )
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val spotifyHomeSection =
+        snapshotFlow { Settings.shared.spotifyHomeEnabled to Settings.shared.spotifySession.isNotBlank() }
+            .distinctUntilChanged()
+            .transformLatest { (enabled, connected) ->
+                emit(null)
+                if (enabled && connected) {
+                    emit(homeRequestResult { GlobalYouTubeRepository.instance.spotifyHomeSection() }.getOrNull())
+                }
+            }
+
     val uiState: StateFlow<HomeUiState> =
         combine(
             _uiState,
@@ -213,13 +226,25 @@ class HomeViewModel(
                     albums.mapTo(mutableSetOf()) { it.album.id }
                 }.distinctUntilChanged(),
             snapshotFlow { Settings.shared.hiddenHomeItemsJson }.map { HomeContentFilter(HiddenHomeItems.all()) },
-            database.dao().recentlyPlayedSoundCloudSongs(20).map { songs -> songs.map { it.toSongItem() } }.distinctUntilChanged(),
-        ) { state, savedAlbumIds, homeFilter, recentSongs ->
+            database
+                .dao()
+                .recentlyPlayedSoundCloudSongs(20)
+                .map { songs -> songs.map { it.toSongItem() } }
+                .distinctUntilChanged(),
+            spotifyHomeSection,
+        ) { state, savedAlbumIds, homeFilter, recentSongs, spotify ->
+            val spotifySections = listOfNotNull(spotify.takeIf { state.selectedChip == null })
             state
                 .copy(
                     recentlyPlayed =
-                        if (GlobalYouTube.usesSoundCloud && state.selectedChip == null) BlockedContent.filterSongs(recentSongs) else emptyList(),
-                    sections = state.sections.withLibraryMusicAlbumsOnly(savedAlbumIds),
+                        if (GlobalYouTube.usesSoundCloud &&
+                            state.selectedChip == null
+                        ) {
+                            BlockedContent.filterSongs(recentSongs)
+                        } else {
+                            emptyList()
+                        },
+                    sections = spotifySections + state.sections.withLibraryMusicAlbumsOnly(savedAlbumIds),
                     chipFeeds =
                         state.chipFeeds.map {
                             it.copy(sections = homeFilter.filterSections(it.sections.withLibraryMusicAlbumsOnly(savedAlbumIds)))
@@ -1517,7 +1542,8 @@ class HomeViewModel(
             trending.isNotEmpty() || albumCharts.isNotEmpty() ||
                 data.orEmpty().any { it.items.isNotEmpty() } || discoverySections.any { it.items.isNotEmpty() } ||
                 quickPicks.isNotEmpty() || speedDialItems.isNotEmpty() || newReleases.isNotEmpty() ||
-                recentlyPlayed.isNotEmpty() || keepListening.isNotEmpty() || forgottenFavorites.isNotEmpty() || communityPlaylist.isNotEmpty() ||
+                recentlyPlayed.isNotEmpty() || keepListening.isNotEmpty() || forgottenFavorites.isNotEmpty() ||
+                communityPlaylist.isNotEmpty() ||
                 moodsAndGenres.isNotEmpty() || recapPlaylists.isNotEmpty() || podcasts.isNotEmpty() ||
                 similarRecommendations.any { it.items.isNotEmpty() } || sections.any { it.items.isNotEmpty() } ||
                 chipFeeds.any { feed -> feed.sections.any { it.items.isNotEmpty() } }

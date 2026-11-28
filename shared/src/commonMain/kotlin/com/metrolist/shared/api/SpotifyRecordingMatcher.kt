@@ -3,8 +3,6 @@ package com.metrolist.shared.api
 import com.metrolist.shared.model.SongItem
 import meow.nyx.spotlib.TrackItem
 
-internal expect val spotifyTrackSearch: (suspend (String, Int) -> List<TrackItem>)?
-
 // Matching algorithm adapted from JustNotesa/Meld's SpotifyMapper (GPL-3.0).
 internal object SpotifyRecordingMatcher {
     fun closest(

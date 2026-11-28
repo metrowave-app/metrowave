@@ -116,6 +116,8 @@ data class SharedIntegrationsHost(
     val onCopyText: (String, String) -> Unit = { _, _ -> },
     val onShareText: ((String) -> Unit)? = null,
     val onMessage: (String) -> Unit = {},
+    val spotifyLogin: SpotifyLoginContent? = null,
+    val onPlaySpotify: (List<SongItem>) -> Unit = {},
 )
 
 data class IntegrationPlaybackState(
@@ -290,6 +292,20 @@ private fun buildIntegrationsRegistry(
     ) {
         group("addons", "") {
             custom("addonManager", addonsTitle) { AddonSettingsContent() }
+        }
+    }
+    host.spotifyLogin?.let { login ->
+        val title = stringResource(Res.string.import_provider_spotify)
+        builder.page(
+            id = SettingsPageId.SPOTIFY,
+            title = title,
+            subtitle = stringResource(Res.string.spotify_integration_description),
+            icon = MetrolistIcons.Outlined.LibraryMusic,
+            tone = SettingsTone.GREEN,
+        ) {
+            group("spotify", "") {
+                custom("spotifyAccount", title) { SpotifyIntegrationContent(login, host.onPlaySpotify) }
+            }
         }
     }
     builder.page(
@@ -716,6 +732,7 @@ private fun buildIntegrationsRegistry(
         stringResource(Res.string.integrations),
         *listOfNotNull(
             SettingsPageId.ADDONS,
+            SettingsPageId.SPOTIFY.takeIf { host.spotifyLogin != null },
             SettingsPageId.DISCORD,
             SettingsPageId.LAST_FM,
             SettingsPageId.LISTEN_BRAINZ,

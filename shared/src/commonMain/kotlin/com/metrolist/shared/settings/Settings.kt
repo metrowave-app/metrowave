@@ -290,6 +290,8 @@ class Settings(
     var accountChannelHandle by preference("")
     var accountThumbnail by preference("")
     var spotifySession by preference("")
+    var spotifyHomeEnabled by preference(false)
+    var spotifySearchEnabled by preference(false)
 
     private var storedAppLanguage by preference(AppLanguageKey, "SYSTEM")
     var appLanguage: String
@@ -622,7 +624,7 @@ class Settings(
     var discordButton1Url by preference("{song.url}")
     var discordButton2Enabled by preference(true)
     var discordButton2Text by preference("Visit MetroWave")
-    var discordButton2Url by preference("https://github.com/MetrolistGroup/Metrolist")
+    var discordButton2Url by preference("https://github.com/metrowave-app/metrowave")
     var discordUsername by preference("")
     var discordName by preference("")
     var discordAvatar by preference("")

@@ -13,15 +13,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
-import java.time.Instant
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 private const val PAGE_SIZE = 50
@@ -36,6 +39,8 @@ class SpotifyClient internal constructor(
 ) : AutoCloseable {
     private val json = Json { ignoreUnknownKeys = true }
     private val authMutex = Mutex()
+
+    @Volatile
     private var currentSession = SpotifySession()
 
     companion object {
@@ -78,7 +83,7 @@ class SpotifyClient internal constructor(
                 currentSession =
                     currentSession.copy(
                         clientToken = auth.fetchClientToken(),
-                        clientTokenFetchedAtMs = System.currentTimeMillis(),
+                        clientTokenFetchedAtMs = Clock.System.now().toEpochMilliseconds(),
                     )
             }
         }
@@ -268,6 +273,53 @@ class SpotifyClient internal constructor(
         return reindex(output.take(maxTracks))
     }
 
+    internal suspend fun libraryPage(
+        playlist: PlaylistMeta,
+        offset: Int,
+    ): Pair<List<TrackItem>, Int?> {
+        require(offset >= 0)
+        val liked = playlist.source == PlaylistSource.LIKED_SONGS
+        val page =
+            query(
+                operation = if (liked) "fetchLibraryTracks" else "fetchPlaylistContents",
+                hash = if (liked) Queries.LIBRARY_TRACKS_HASH else Queries.PLAYLIST_CONTENTS_HASH,
+                variables =
+                    buildJsonObject {
+                        put("offset", offset)
+                        put("limit", PAGE_SIZE)
+                        if (!liked) {
+                            put("uri", playlist.uri)
+                            put("includeEpisodeContentRatingsV2", true)
+                        }
+                    },
+            )
+        val (tracks, total) = if (liked) parseLikedSongsPage(page) else parsePlaylistContentsPage(page)
+        return tracks to (offset + PAGE_SIZE).takeIf { tracks.isNotEmpty() && it < total }
+    }
+
+    // Same endpoint as Meld's personalized Spotify home.
+    internal suspend fun topTracks(): List<TrackItem> {
+        ensureAuth()
+        val token = currentSession.accessToken ?: throw SpotifyAuthException("Missing Spotify access token")
+        val response =
+            api.get("https://api.spotify.com/v1/me/top/tracks?limit=8&time_range=medium_term") {
+                headers { append(HttpHeaders.Authorization, "Bearer $token") }
+            }
+        if (response.status.value == 401) throw SpotifySessionExpiredException("Spotify session expired")
+        if (response.status.value >= 400) throw SpotifyException("Spotify top tracks: HTTP ${response.status.value}")
+        val data = json.parseToJsonElement(requireNotNull(response.body)).jsonObject
+        return (data["items"] as? JsonArray).orEmpty().mapNotNull { row ->
+            val item = row as? JsonObject ?: return@mapNotNull null
+            val name = (item["name"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+            val uri = (item["uri"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+            val artists =
+                (item["artists"] as? JsonArray).orEmpty().mapNotNull {
+                    ((it as? JsonObject)?.get("name") as? JsonPrimitive)?.contentOrNull
+                }
+            TrackItem(uri, name, artists = artists, durationMs = (item["duration_ms"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull())
+        }
+    }
+
     suspend fun profile(): AccountProfile = parseProfile(query("profileAttributes", Queries.PROFILE_ATTRIBUTES_HASH, buildJsonObject {}))
 
     suspend fun export(includeLikedSongs: Boolean = true): LibraryExport {
@@ -292,7 +344,7 @@ class SpotifyClient internal constructor(
                 )
             }
         return LibraryExport(
-            generatedAt = Instant.now().toString(),
+            generatedAt = Clock.System.now().toString(),
             account = runCatching { profile() }.getOrElse { AccountProfile() },
             totalPlaylists = exported.size,
             totalTracks = exported.sumOf { it.tracks.size },

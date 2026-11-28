@@ -256,7 +256,7 @@
     <string name="about">O aplikacji</string>
     <string name="credits_android_lead">Główny programista wersji dla systemu Android</string>
     <string name="credits_desktop_lead">Główny programista wersji komputerowej</string>
-    <string name="credits_creator">Twórca Metrolist</string>
+    <string name="credits_creator">Twórca MetroWave</string>
     <string name="credits_android_developer">Programista wersji dla systemu Android</string>
     <string name="credits_desktop_developer">Programista wersji komputerowej</string>
     <string name="credits_macos_developer">Programista wersji dla systemu macOS</string>
@@ -2560,4 +2560,5 @@
     <string name="lyrics_editor_save_error">Nie udało się zapisać Twojego tekstu. Spróbuj ponownie przed opuszczeniem edytora.</string>
     <string name="lyrics_editor_limit_error">Ten tekst przekracza obsługiwany rozmiar. Twoja wersja robocza została zachowana. Skróć go przed wyeksportowaniem lub synchronizacją.</string>
     <string name="density_extra_large">Bardzo duża (150%)</string>
+
 </resources>

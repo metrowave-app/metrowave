@@ -44,6 +44,7 @@ import com.metrolist.shared.playlistimport.PlaylistImportManager.Destination
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
+import com.metrolist.shared.spotifyimport.spotifyAccount
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.PopupContent
@@ -82,18 +83,7 @@ internal fun DesktopSpotifyImportFlow(
     val allAlreadyInDestination = stringResource(Res.string.spotify_import_all_already_in_destination)
     val scope = rememberCoroutineScope()
     val logger = remember { Logger.getLogger("SpotifyImport") }
-    val spotifyManager =
-        remember {
-            SpotifyImportManager(clientFactory = {
-                SpotifyClient.create(
-                    SpotifyConfig(
-                        engine = sharedHttpEngine,
-                        logLevel = LogLevel.SUMMARY,
-                        logger = SpotifyLogger { _, message -> logger.fine(message) },
-                    ),
-                )
-            }, loadStoredSession = { Settings.shared.spotifySession }, saveStoredSession = { Settings.shared.spotifySession = it })
-        }
+    val spotifyManager = spotifyAccount
     val playlistManager =
         remember(database) { PlaylistImportManager(database, GlobalYouTubeRepository.instance) }
     val playlists by database.dao().allPlaylists().collectAsState(emptyList())
@@ -115,7 +105,6 @@ internal fun DesktopSpotifyImportFlow(
     DisposableEffect(spotifyManager) {
         onDispose {
             operationJob?.cancel()
-            spotifyManager.close()
         }
     }
 
