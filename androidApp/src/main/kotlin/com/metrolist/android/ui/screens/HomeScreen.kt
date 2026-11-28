@@ -157,7 +157,7 @@ fun HomeScreen(
         if (networkState.connected) {
             flowOf(emptySet())
         } else {
-                        database
+            database
                 .dao()
                 .cachedAudioIds()
                 .map { it.toSet() }
