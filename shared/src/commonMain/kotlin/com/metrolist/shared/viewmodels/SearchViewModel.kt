@@ -2,6 +2,7 @@ package com.metrolist.shared.viewmodels
 
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.model.MusicSearchSource
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SearchSuggestions
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.milliseconds
@@ -31,9 +33,11 @@ import kotlin.time.Duration.Companion.milliseconds
 class SearchViewModel(
     private val scope: CoroutineScope,
     private val repository: YouTubeRepository = GlobalYouTubeRepository.instance,
+    initialSource: MusicSearchSource? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
-    private val _uiState = MutableStateFlow(SearchUiState(isSoundCloud = repository.usesSoundCloud))
+    private var source = initialSource
+    private val _uiState = MutableStateFlow(SearchUiState(isSoundCloud = repository.usesSoundCloud, resultSource = initialSource))
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
     private var sessionJob: Job? = null
@@ -98,6 +102,58 @@ class SearchViewModel(
         Settings.shared.searchHistory = SearchHistoryCodec.encode(history)
     }
 
+    fun selectSource(newSource: MusicSearchSource) {
+        if (source == newSource) return
+        source = newSource
+        val state = _uiState.value
+        if (state.isQuerySubmitted) {
+            clearResults()
+            _uiState.update { it.copy(resultSource = newSource) }
+            search()
+        } else {
+            _uiState.update { it.copy(resultSource = newSource) }
+            onQueryChange(state.query)
+        }
+    }
+
+    private suspend fun searchSummary(
+        query: String,
+        recordSearchHistory: Boolean,
+        selectedSource: MusicSearchSource?,
+    ): Pair<SearchSummaryPage, MusicSearchSource?> {
+        if (selectedSource != MusicSearchSource.AUTO) {
+            return repository.getSearchSummary(query, recordSearchHistory, selectedSource) to selectedSource
+        }
+
+        val providers =
+            if (Settings.shared.spotifySearchEnabled && Settings.shared.spotifySession.isNotBlank()) {
+                listOf(MusicSearchSource.SPOTIFY, MusicSearchSource.SOUNDCLOUD, MusicSearchSource.YOUTUBE_MUSIC)
+            } else {
+                listOf(MusicSearchSource.SOUNDCLOUD, MusicSearchSource.YOUTUBE_MUSIC, MusicSearchSource.SPOTIFY)
+            }
+        var offlineResult: Pair<SearchSummaryPage, MusicSearchSource>? = null
+        var emptyResult: Pair<SearchSummaryPage, MusicSearchSource>? = null
+        for (provider in providers) {
+            val result =
+                try {
+                    withTimeoutOrNull(5_000) {
+                        repository.getSearchSummary(query, recordSearchHistory, provider)
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    null
+                } ?: continue
+            if (result.summaries.any { it.items.isNotEmpty() }) {
+                if (!result.onlineSearchFailed) return result to provider
+                if (offlineResult == null) offlineResult = result to provider
+            } else if (!result.onlineSearchFailed && emptyResult == null) {
+                emptyResult = result to provider
+            }
+        }
+        return offlineResult ?: emptyResult ?: (SearchSummaryPage(emptyList(), onlineSearchFailed = true) to providers.first())
+    }
+
     fun onQueryChange(newQuery: String) {
         suggestionsJob?.cancel()
         searchJob?.cancel()
@@ -108,7 +164,7 @@ class SearchViewModel(
             suggestionsJob =
                 scope.launch {
                     delay(300L.milliseconds)
-                    val result = repository.getSearchSuggestions(newQuery) ?: return@launch
+                    val result = repository.getSearchSuggestions(newQuery, source) ?: return@launch
                     if (isCurrentSearchRequest(_uiState.value, newQuery, submitted = false)) {
                         _uiState.update { state ->
                             state.copy(
@@ -136,6 +192,7 @@ class SearchViewModel(
     fun search(recordSearchHistory: Boolean = false) {
         val currentQuery = _uiState.value.query
         if (currentQuery.isEmpty()) return
+        val selectedSource = source
         if (recordSearchHistory) addSearchHistory(currentQuery)
         val pendingHistoryMutation = historyMutationJob.takeIf { recordSearchHistory }
 
@@ -157,14 +214,11 @@ class SearchViewModel(
                 }
 
                 try {
-                    val summary =
-                        repository.getSearchSummary(
-                            currentQuery,
-                            recordSearchHistory = recordSearchHistory,
-                        )
+                    val (summary, resultSource) = searchSummary(currentQuery, recordSearchHistory, selectedSource)
                     if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
                         _uiState.update { state ->
                             state.copy(
+                                resultSource = resultSource,
                                 unfilteredSearchSummary = summary,
                                 searchSummary = summary.withoutBlockedSongs(),
                                 searchFailed = summary.onlineSearchFailed,
@@ -186,6 +240,7 @@ class SearchViewModel(
     fun searchFiltered(filter: SearchFilter) {
         val currentQuery = _uiState.value.query
         if (currentQuery.isEmpty()) return
+        val resultSource = _uiState.value.resultSource
         val recordSearchHistory = !Settings.shared.pauseSearchHistory
         if (recordSearchHistory) addSearchHistory(currentQuery)
         val pendingHistoryMutation = historyMutationJob.takeIf { recordSearchHistory }
@@ -204,6 +259,7 @@ class SearchViewModel(
                             currentQuery,
                             filter,
                             recordSearchHistory = recordSearchHistory,
+                            source = resultSource,
                         )
                     if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
                         _uiState.update { state ->
@@ -261,6 +317,7 @@ class SearchViewModel(
                             filter,
                             continuation,
                             recordSearchHistory = recordSearchHistory,
+                            source = state.resultSource,
                         )
                     _uiState.update { current ->
                         if (!isCurrentSearchRequest(current, query, filter, submitted) ||
@@ -603,6 +660,7 @@ class SearchViewModel(
         val searchFailed: Boolean = false,
         val loadMoreFailed: Boolean = false,
         val isSoundCloud: Boolean = false,
+        val resultSource: MusicSearchSource? = null,
     )
 }
 

@@ -35,10 +35,10 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -81,7 +81,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
@@ -117,7 +116,6 @@ import com.metrolist.shared.constants.modernMiniPlayerHeight
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.account
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
 import com.metrolist.shared.generated.resources.added_songs_to_playlist
@@ -140,7 +138,6 @@ import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.export_logs
-import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
 import com.metrolist.shared.generated.resources.lastfm_session_expired_description
 import com.metrolist.shared.generated.resources.lastfm_session_expired_title
@@ -161,6 +158,7 @@ import com.metrolist.shared.generated.resources.removed_downloads
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.search_history_removal_failed
+import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.settings_diagnostic_logging_description
 import com.metrolist.shared.generated.resources.settings_storage_summary
 import com.metrolist.shared.generated.resources.shuffle
@@ -199,6 +197,7 @@ import com.metrolist.shared.storage.isAvailableDownload
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.YouTubeSyncSnackbar
 import com.metrolist.shared.ui.components.AccountPopupDialog
+import com.metrolist.shared.ui.components.MusicSearchSourceMenu
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.COLLAPSED_ANCHOR
@@ -212,7 +211,6 @@ import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.components.SwipeBackLayout
 import com.metrolist.shared.ui.components.UnavailableSongSnackbar
-import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsTranslationSnackbar
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayerHeight
@@ -379,7 +377,8 @@ fun MobileApp(
         )
     }
     val homeViewModel = remember(database, scope) { HomeViewModel(database, scope, likedSongsName = likedSongsName) }
-    val searchViewModel = remember(scope) { SearchViewModel(scope) }
+    val musicSearchSource = Settings.shared.mobileMusicSearchSource
+    val searchViewModel = remember(scope) { SearchViewModel(scope, initialSource = musicSearchSource) }
     val libraryViewModel = remember(database, scope) { LibraryViewModel(scope, database) }
     val lyricsRepository = remember { KoinPlatform.getKoin().get<LyricsRepository>() }
     val platformContext = LocalPlatformContext.current
@@ -844,6 +843,7 @@ fun MobileApp(
                 routeStack.isEmpty() &&
                     (
                         selectedTab == MobileRoute.Home ||
+                            selectedTab == MobileRoute.Search ||
                             selectedTab == MobileRoute.Library ||
                             selectedTab == MobileRoute.EasterEgg
                     )
@@ -872,119 +872,101 @@ fun MobileApp(
                     containerColor = MaterialTheme.colorScheme.surface,
                     topBar = {
                         if (isTopLevelRoute) {
-                            TopAppBar(
-                                title = {
-                                    Text(
-                                        text =
-                                            when (selectedTab) {
-                                                MobileRoute.Home -> {
-                                                    stringResource(Res.string.home)
-                                                }
-
-                                                MobileRoute.Library -> {
-                                                    stringResource(Res.string.filter_library)
-                                                }
-
-                                                MobileRoute.EasterEgg -> {
-                                                    stringResource(Res.string.mysterious_fourth_tab)
-                                                }
-
-                                                else -> {
-                                                    ""
-                                                }
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val sourceMenuWidth = maxWidth / 2
+                                TopAppBar(
+                                    title = {
+                                        MusicSearchSourceMenu(
+                                            selected = musicSearchSource,
+                                            onSelect = {
+                                                Settings.shared.mobileMusicSearchSource = it
+                                                searchViewModel.selectSource(it)
                                             },
-                                        style = MaterialTheme.typography.titleLargeEmphasized,
-                                    )
-                                },
-                                subtitle = {
-                                    if (selectedTab == MobileRoute.Home && !playbackNetworkState.connected) {
-                                        Text(stringResource(Res.string.offline_mode))
-                                    }
-                                },
-                                actions = {
-                                    if (Settings.shared.devtoolsUnlocked) {
-                                        IconButton(
-                                            onClick = { open(MobileRoute.Settings(initialPage = SettingsPageId.DEVTOOLS)) },
-                                            shapes = IconButtonDefaults.shapes(),
-                                        ) {
-                                            Icon(
-                                                MetrolistIcons.Outlined.Settings,
-                                                contentDescription = stringResource(Res.string.devtools_title),
-                                                modifier = Modifier.size(24.dp),
-                                            )
+                                            modifier = Modifier.width(sourceMenuWidth),
+                                        )
+                                    },
+                                    subtitle = {
+                                        if (selectedTab == MobileRoute.Home && !playbackNetworkState.connected) {
+                                            Text(stringResource(Res.string.offline_mode))
                                         }
-                                    }
-                                    if (Settings.shared.listenTogetherEnabled) {
-                                        IconButton(onClick = { open(MobileRoute.ListenTogether()) }, shapes = IconButtonDefaults.shapes()) {
-                                            Icon(
-                                                MetrolistIcons.Outlined.Group,
-                                                contentDescription = stringResource(Res.string.listen_together),
-                                                modifier = Modifier.size(24.dp),
-                                            )
-                                        }
-                                    }
-                                    Box {
-                                        IconButton(
-                                            modifier = Modifier.navigationPopupSource(),
-                                            onClick = { showAccountMenu = true },
-                                            shapes = IconButtonDefaults.shapes(),
-                                        ) {
-                                            if (authManager.isLoggedIn && authManager.accountThumbnail.isNotBlank()) {
-                                                AsyncImage(
-                                                    url = authManager.accountThumbnail,
-                                                    modifier = Modifier.size(32.dp).clip(CircleShape),
-                                                    contentDescription = stringResource(Res.string.account),
-                                                )
-                                            } else {
+                                    },
+                                    actions = {
+                                        if (Settings.shared.devtoolsUnlocked) {
+                                            IconButton(
+                                                onClick = { open(MobileRoute.Settings(initialPage = SettingsPageId.DEVTOOLS)) },
+                                                shapes = IconButtonDefaults.shapes(),
+                                            ) {
                                                 Icon(
-                                                    MetrolistIcons.Outlined.AccountCircle,
-                                                    contentDescription = stringResource(Res.string.account),
+                                                    MetrolistIcons.Outlined.Settings,
+                                                    contentDescription = stringResource(Res.string.devtools_title),
                                                     modifier = Modifier.size(24.dp),
                                                 )
                                             }
                                         }
-                                        if (showAccountMenu) {
-                                            AccountPopupDialog(
-                                                isSignedIn = authManager.isLoggedIn,
-                                                accountName = authManager.accountName,
-                                                accountSubtitle =
-                                                    authManager.accountChannelHandle.ifBlank { authManager.accountEmail },
-                                                accountImageUrl = authManager.accountThumbnail,
-                                                onDismiss = { showAccountMenu = false },
-                                                onSignIn = { open(MobileRoute.Login(isSwitchingChannel = false)) },
-                                                onTokenLogin = { open(MobileRoute.TokenLogin) },
-                                                onSwitchChannel = { open(MobileRoute.Login(isSwitchingChannel = true)) },
-                                                onNavigateToHistory = { open(MobileRoute.History) },
-                                                onNavigateToStatistics = { open(MobileRoute.Statistics) },
-                                                onNavigateToIntegrations = { open(MobileRoute.Integrations) },
-                                                onNavigateToSettings = { open(MobileRoute.Settings()) },
-                                                onLogout = { complete ->
-                                                    scope.launch {
-                                                        account.logout()
-                                                        appRevision++
-                                                        homeViewModel.refresh {}
-                                                        libraryViewModel.refresh()
-                                                        complete()
-                                                    }
-                                                },
-                                                showStatistics = true,
-                                                showIntegrations = true,
-                                            )
+                                        if (Settings.shared.listenTogetherEnabled) {
+                                            IconButton(onClick = { open(MobileRoute.ListenTogether()) }, shapes = IconButtonDefaults.shapes()) {
+                                                Icon(
+                                                    MetrolistIcons.Outlined.Group,
+                                                    contentDescription = stringResource(Res.string.listen_together),
+                                                    modifier = Modifier.size(24.dp),
+                                                )
+                                            }
                                         }
-                                    }
-                                },
-                                colors =
-                                    TopAppBarDefaults.topAppBarColors(
-                                        containerColor =
-                                            if (pureBlack) {
-                                                Color.Black
-                                            } else {
-                                                MaterialTheme.colorScheme.surfaceContainer
-                                            },
-                                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    ),
-                            )
+                                        Box {
+                                            IconButton(
+                                                modifier = Modifier.navigationPopupSource(),
+                                                onClick = { showAccountMenu = true },
+                                                shapes = IconButtonDefaults.shapes(),
+                                            ) {
+                                                Icon(
+                                                    MetrolistIcons.Outlined.Settings,
+                                                    contentDescription = stringResource(Res.string.settings),
+                                                    modifier = Modifier.size(24.dp),
+                                                )
+                                            }
+                                            if (showAccountMenu) {
+                                                AccountPopupDialog(
+                                                    isSignedIn = authManager.isLoggedIn,
+                                                    accountName = authManager.accountName,
+                                                    accountSubtitle =
+                                                        authManager.accountChannelHandle.ifBlank { authManager.accountEmail },
+                                                    accountImageUrl = authManager.accountThumbnail,
+                                                    onDismiss = { showAccountMenu = false },
+                                                    onSignIn = { open(MobileRoute.Login(isSwitchingChannel = false)) },
+                                                    onTokenLogin = { open(MobileRoute.TokenLogin) },
+                                                    onSwitchChannel = { open(MobileRoute.Login(isSwitchingChannel = true)) },
+                                                    onNavigateToHistory = { open(MobileRoute.History) },
+                                                    onNavigateToStatistics = { open(MobileRoute.Statistics) },
+                                                    onNavigateToIntegrations = { open(MobileRoute.Integrations) },
+                                                    onNavigateToSettings = { open(MobileRoute.Settings()) },
+                                                    onLogout = { complete ->
+                                                        scope.launch {
+                                                            account.logout()
+                                                            appRevision++
+                                                            homeViewModel.refresh {}
+                                                            libraryViewModel.refresh()
+                                                            complete()
+                                                        }
+                                                    },
+                                                    showStatistics = true,
+                                                    showIntegrations = true,
+                                                )
+                                            }
+                                        }
+                                    },
+                                    colors =
+                                        TopAppBarDefaults.topAppBarColors(
+                                            containerColor =
+                                                if (pureBlack) {
+                                                    Color.Black
+                                                } else {
+                                                    MaterialTheme.colorScheme.surfaceContainer
+                                                },
+                                            titleContentColor = MaterialTheme.colorScheme.onSurface,
+                                            actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        ),
+                                )
+                            }
                         }
                     },
                     bottomBar = {

@@ -5572,4 +5572,5 @@
     <string name="bitchord_addon_stream_only">Playback only</string>
     <string name="bitchord_addon_lossless_route">Requires a verified lossless audio output.</string>
     <string name="bitchord_addon_unavailable">This addon track is unavailable for the selected action or audio output.</string>
+    <string name="music_search_source_soundcloud" translatable="false">SoundCloud</string>
 </resources>

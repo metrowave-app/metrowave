@@ -45,10 +45,13 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -288,6 +291,7 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playback_error_unable_to_play_link
 import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.soundcloud_service_name
 import com.metrolist.shared.generated.resources.update_pending
 import com.metrolist.shared.generated.resources.updates_action
@@ -309,6 +313,7 @@ import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.MusicSearchSourceMenu
 import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.settings.defaultOpenTabScreen
 import com.metrolist.shared.state.GlobalYouTube
@@ -818,7 +823,12 @@ fun MetrolistApp(
         val immersiveContent = remember { mutableStateOf(false) }
         val shouldRenderMiniPlayer = shouldShowMiniPlayer && !shouldHideMiniPlayerForIme
 
-        val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
+        val topLevelScreens =
+            remember(usesDirectionalNavigation) {
+                setOf(Screen.Home, Screen.Library, Screen.EasterEgg).let {
+                    if (usesDirectionalNavigation) it else it + Screen.Search
+                }
+            }
         val shouldShowTopBar =
             navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens
 
@@ -991,11 +1001,21 @@ fun MetrolistApp(
                             ).navigationPopupSource(),
                         shapes = IconButtonDefaults.shapes(),
                     ) {
-                        TopBarProfileAvatar(
-                            accountName = accountName,
-                            accountThumbnail = accountThumbnail,
-                            hasPendingUpdate = hasPendingUpdate,
-                        )
+                        if (usesDirectionalNavigation || hasDesktopCaption) {
+                            TopBarProfileAvatar(
+                                accountName = accountName,
+                                accountThumbnail = accountThumbnail,
+                                hasPendingUpdate = hasPendingUpdate,
+                            )
+                        } else {
+                            BadgedBox(badge = { if (hasPendingUpdate) Badge() }) {
+                                Icon(
+                                    MetrolistIcons.Outlined.Settings,
+                                    contentDescription = stringResource(Res.string.settings),
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
                     }
                     if (showAccountMenu) {
                         AccountMenu(
@@ -1093,6 +1113,7 @@ fun MetrolistApp(
                         ),
                 ) {
                     val maxHeight = this.maxHeight
+                    val musicSourceMenuWidth = maxWidth / 2
 
                     val playerBottomSheetState =
                         rememberBottomSheetState(
@@ -1503,27 +1524,35 @@ fun MetrolistApp(
                                         topBar = {
                                             if (shouldShowTopBar) {
                                                 val topBarTitle: @Composable () -> Unit = {
-                                                    AppTitleWithUpdateWarning(
-                                                        title =
-                                                            when (navigationState.topLevelRoute) {
-                                                                Screen.Home -> {
-                                                                    stringResource(Res.string.home)
-                                                                }
+                                                    if (usesDirectionalNavigation) {
+                                                        AppTitleWithUpdateWarning(
+                                                            title =
+                                                                when (navigationState.topLevelRoute) {
+                                                                    Screen.Home -> {
+                                                                        stringResource(Res.string.home)
+                                                                    }
 
-                                                                Screen.Library -> {
-                                                                    stringResource(Res.string.filter_library)
-                                                                }
+                                                                    Screen.Library -> {
+                                                                        stringResource(Res.string.filter_library)
+                                                                    }
 
-                                                                Screen.EasterEgg -> {
-                                                                    stringResource(Res.string.mysterious_fourth_tab)
-                                                                }
+                                                                    Screen.EasterEgg -> {
+                                                                        stringResource(Res.string.mysterious_fourth_tab)
+                                                                    }
 
-                                                                else -> {
-                                                                    ""
-                                                                }
-                                                            },
-                                                        showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
-                                                    )
+                                                                    else -> {
+                                                                        ""
+                                                                    }
+                                                                },
+                                                            showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
+                                                        )
+                                                    } else {
+                                                        MusicSearchSourceMenu(
+                                                            selected = Settings.shared.mobileMusicSearchSource,
+                                                            onSelect = { Settings.shared.mobileMusicSearchSource = it },
+                                                            modifier = Modifier.width(musicSourceMenuWidth),
+                                                        )
+                                                    }
                                                 }
                                                 val topBarSubtitle: @Composable () -> Unit = {
                                                     if (navigationState.topLevelRoute == Screen.Home &&
@@ -1663,7 +1692,14 @@ fun MetrolistApp(
                                             Box(
                                                 modifier =
                                                     Modifier
-                                                        .fillMaxSize(),
+                                                        .fillMaxSize()
+                                                        .then(
+                                                            if (currentRoute == Screen.Search && shouldShowTopBar) {
+                                                                Modifier.padding(top = scaffoldPadding.calculateTopPadding())
+                                                            } else {
+                                                                Modifier
+                                                            },
+                                                        ),
                                             ) {
                                                 Box(
                                                     modifier =
