@@ -55,7 +55,9 @@ jobs:
 
   ios:
     name: Build IPA
-    runs-on: macos-latest
+    # Standard Intel runner has 14 GB RAM (ARM64 runner has 7 GB).
+    # Xcode still targets arm64 iPhone devices, not the host architecture.
+    runs-on: macos-26-intel
 
     steps:
       - uses: actions/checkout@v4
@@ -75,7 +77,7 @@ jobs:
           sysctl hw.memsize
           # Xcode invokes Gradle itself; configure its heap before archiving.
           mkdir -p "$HOME/.gradle"
-          printf '%s\n' 'org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8' 'org.gradle.workers.max=1' 'org.gradle.parallel=false' 'kotlin.native.jvmArgs=-Xmx5g' > "$HOME/.gradle/gradle.properties"
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx9g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8' 'org.gradle.workers.max=1' 'org.gradle.parallel=false' 'kotlin.native.binary.enableReleaseBinaryCache=true' 'kotlin.internal.native.enableReleaseBinaryCache=true' > "$HOME/.gradle/gradle.properties"
           bash scripts/build_ios.sh --ipa
 
       - name: Prepare IPA
