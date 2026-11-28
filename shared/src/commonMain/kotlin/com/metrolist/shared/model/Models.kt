@@ -382,6 +382,8 @@ enum class SearchFilter(
     PODCAST("EgWKAQJQAWoKEAkQChAFEAMQBA%3D%3D", "Podcasts"),
     EPISODE("EgWKAQJIAWoKEAkQChAFEAMQBA%3D%3D", "Episodes"),
     PROFILE("EgWKAQJYAWoSEAUQCRADEAQQEBAVEAoQDhAR", "Profiles"),
+    YOUTUBE_MUSIC("youtube_music", "YouTube Music"),
+    SPOTIFY("spotify", "Spotify"),
     ADDONS("addons", "Addons"),
 }
 

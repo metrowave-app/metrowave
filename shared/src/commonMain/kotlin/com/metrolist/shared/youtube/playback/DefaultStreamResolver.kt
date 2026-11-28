@@ -28,6 +28,7 @@ import com.metrolist.shared.api.isLivePlayerResponse
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
+import com.metrolist.shared.backup.isYouTubeVideoId
 import com.metrolist.shared.deviceconnect.DeviceCrypto
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.bitchord_addon_unavailable
@@ -712,7 +713,7 @@ class DefaultStreamResolver(
                     message = getString(Res.string.bitchord_addon_unavailable),
                 )
             }
-            return catalog.stream(videoId, audioQuality, hints.allowHls, refresh, excludedClients)
+            if (!isYouTubeVideoId(videoId)) return catalog.stream(videoId, audioQuality, hints.allowHls, refresh, excludedClients)
         }
         YtLogger.d(TAG, "resolve start hints=${hints.diagnosticSummary()} quality=$audioQuality")
         PlaybackEventLog.info(

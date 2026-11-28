@@ -94,9 +94,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.api.addons.BitChordAddons
+import com.metrolist.shared.api.spotifyTrackSearch
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.bitchord_addons
 import com.metrolist.shared.generated.resources.explicit
+import com.metrolist.shared.generated.resources.import_provider_spotify
+import com.metrolist.shared.generated.resources.import_source_youtube_music
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.retry
@@ -1025,18 +1028,32 @@ private fun SearchResultsList(
                                     addAll(
                                         listOf(SearchFilter.SONG, SearchFilter.ARTIST, SearchFilter.ALBUM, SearchFilter.COMMUNITY_PLAYLIST),
                                     )
+                                    add(SearchFilter.YOUTUBE_MUSIC)
+                                    if (spotifyTrackSearch != null) add(SearchFilter.SPOTIFY)
                                     if (BitChordAddons.installed.any { it.enabled }) add(SearchFilter.ADDONS)
                                 }
                             } else {
-                                SearchFilter.entries.filterNot { it == SearchFilter.ADDONS }.filterAvailableSearchFilters(
-                                    hideVideoSongs = Settings.shared.hideVideoSongs,
-                                    hidePodcasts = Settings.shared.hidePodcasts,
-                                )
+                                SearchFilter.entries
+                                    .filterNot {
+                                        it in
+                                            setOf(SearchFilter.ADDONS, SearchFilter.SPOTIFY, SearchFilter.YOUTUBE_MUSIC)
+                                    }.filterAvailableSearchFilters(
+                                        hideVideoSongs = Settings.shared.hideVideoSongs,
+                                        hidePodcasts = Settings.shared.hidePodcasts,
+                                    )
                             },
                         selectedOption = selectedFilter,
                         onSelectionChange = onFilterSelected,
                         label = { filter ->
                             when (filter) {
+                                SearchFilter.SPOTIFY -> {
+                                    stringResource(Res.string.import_provider_spotify)
+                                }
+
+                                SearchFilter.YOUTUBE_MUSIC -> {
+                                    stringResource(Res.string.import_source_youtube_music)
+                                }
+
                                 SearchFilter.ADDONS -> {
                                     stringResource(Res.string.bitchord_addons)
                                 }

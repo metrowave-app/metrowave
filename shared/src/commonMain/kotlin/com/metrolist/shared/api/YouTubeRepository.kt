@@ -42,6 +42,7 @@ import com.metrolist.shared.auth.YouTubeSyncState
 import com.metrolist.shared.auth.invalidateYouTubeSession
 import com.metrolist.shared.auth.invalidateYouTubeSessionIfCurrent
 import com.metrolist.shared.auth.isExpiredYouTubeSessionResponse
+import com.metrolist.shared.backup.isYouTubeVideoId
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.OfflineSongAvailability
 import com.metrolist.shared.db.entities.toSongItem
@@ -56,6 +57,7 @@ import com.metrolist.shared.db.syncYouTubeHistory
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.albums
 import com.metrolist.shared.generated.resources.artists
+import com.metrolist.shared.generated.resources.import_provider_spotify
 import com.metrolist.shared.generated.resources.playlists
 import com.metrolist.shared.generated.resources.songs
 import com.metrolist.shared.model.AlbumItem
@@ -89,6 +91,7 @@ import com.metrolist.shared.model.parseDisplayCount
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playlist.LibraryDeletionTracker
 import com.metrolist.shared.playlist.PlaylistChanges
+import com.metrolist.shared.playlistimport.SpotifyUrlPlaylistImporter
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.Logger
@@ -133,6 +136,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import meow.nyx.spotlib.TrackItem
 import org.jetbrains.compose.resources.getString
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -868,7 +872,10 @@ class YouTubeRepository(
         var failureStage = "artist_browse"
         var httpStatus: Int? = null
         return try {
-            soundCloud?.let { return BlockedContent.filterArtistPage(it.artist(channelId)) }
+            soundCloud
+                ?.takeIf {
+                    channelId.startsWith(SoundCloudKind.ARTIST.prefix)
+                }?.let { return BlockedContent.filterArtistPage(it.artist(channelId)) }
             val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = channelId, setLogin = true)
             httpStatus = response.status.value
             failureStage = "artist_response"
@@ -897,7 +904,10 @@ class YouTubeRepository(
         onFailure: suspend () -> Unit = {},
     ): List<SongItem> =
         try {
-            soundCloud?.let { return BlockedContent.filterSongs(it.artistTracks(channelId)) }
+            soundCloud
+                ?.takeIf {
+                    channelId.startsWith(SoundCloudKind.ARTIST.prefix)
+                }?.let { return BlockedContent.filterSongs(it.artistTracks(channelId)) }
             loadArtistSongs(page ?: getArtist(channelId)) { browseId, params ->
                 val result = getAllBrowseItems(browseId, params)
                 check(result.complete) { "Artist songs pagination ended before the final page" }
@@ -954,7 +964,7 @@ class YouTubeRepository(
                 }
         }
         return try {
-            soundCloud?.let {
+            soundCloud?.takeIf { soundCloudUrl(playlistId) != null }?.let {
                 val result = it.playlist(playlistId)
                 val sections = mapOf("header" to listOf(requireNotNull(result.playlist)), "Tracks" to result.songs)
                 return PlaylistPage(
@@ -1100,7 +1110,7 @@ class YouTubeRepository(
 
     private suspend fun loadUnfilteredPlaylistPage(page: PlaylistPage): PlaylistPage {
         val branch = page.pending.firstOrNull() ?: return page
-        soundCloud?.let {
+        soundCloud?.takeIf { branch.sectionTitle?.let { soundCloudUrl(it) } != null }?.let {
             val id = requireNotNull(branch.sectionTitle)
             val result = it.playlist(id, branch.token)
             val seen = page.seen + branch.token
@@ -1475,7 +1485,7 @@ class YouTubeRepository(
             database
                 ?.loadOfflineAlbum(albumId, offlineSongAvailabilityProvider()?.songIds())
                 ?.let { if (applyContentFilters) BlockedContent.filterAlbumPage(it) else it }
-        if (usesSoundCloud) {
+        if (usesSoundCloud && soundCloudUrl(albumId) != null) {
             if (!PlaybackNetworkStateStore.current.connected) return loadLocal()
             return soundCloudOrNull {
                 val initial = getPlaylistPageData(albumId, applyContentFilters)
@@ -1671,11 +1681,31 @@ class YouTubeRepository(
         )
     }
 
+    private suspend fun spotifyRecording(track: TrackItem): SongItem? {
+        val terms = (track.artists.take(1) + track.name).joinToString(" ")
+        val songs =
+            searchOperations
+                .searchFiltered(terms, SearchFilter.SONG, null, false)
+                ?.items
+                .orEmpty()
+                .filterIsInstance<SongItem>()
+        return SpotifyRecordingMatcher.closest(track, songs)
+    }
+
     suspend fun getSearchSummary(
         query: String,
         recordSearchHistory: Boolean = false,
     ): SearchSummaryPage {
         val wasConnected = PlaybackNetworkStateStore.current.connected
+        if (wasConnected && soundCloud != null) {
+            SpotifyUrlPlaylistImporter.trackId(query)?.let { id ->
+                val track = SpotifyUrlPlaylistImporter.readTrack(id)
+                val songs = BlockedContent.filterSongs(listOfNotNull(spotifyRecording(track)))
+                return SearchSummaryPage(
+                    listOf(SearchSummary(getString(Res.string.import_provider_spotify), songs)).filter { it.items.isNotEmpty() },
+                )
+            }
+        }
         val remote =
             if (wasConnected) {
                 if (soundCloud == null) {
@@ -1759,6 +1789,31 @@ class YouTubeRepository(
         recordSearchHistory: Boolean = false,
         allowOfflineFallback: Boolean = true,
     ): SearchResultPage {
+        if (soundCloud != null && PlaybackNetworkStateStore.current.connected) {
+            if (filter == SearchFilter.YOUTUBE_MUSIC) {
+                return searchOperations.searchFiltered(query, SearchFilter.SONG, continuation, false)
+                    ?: SearchResultPage(emptyList(), onlineSearchFailed = true)
+            }
+            if (filter == SearchFilter.SPOTIFY) {
+                val search = requireNotNull(spotifyTrackSearch)
+                val offset = continuation?.toInt() ?: 0
+                val tracks = search(query, offset)
+                val matched =
+                    tracks.chunked(2).flatMap { batch ->
+                        coroutineScope {
+                            batch
+                                .map { track ->
+                                    async { spotifyRecording(track) }
+                                }.awaitAll()
+                                .filterNotNull()
+                        }
+                    }
+                return SearchResultPage(
+                    BlockedContent.filterItems(matched.distinctBy { it.id }),
+                    if (tracks.size == 6) (offset + 6).toString() else null,
+                )
+            }
+        }
         if (filter == SearchFilter.ADDONS && PlaybackNetworkStateStore.current.connected) {
             return BitChordAddons.client.search(BitChordAddons.installed, query)
         }
@@ -1788,6 +1843,8 @@ class YouTubeRepository(
         val local =
             searchOffline(query).filter {
                 when (filter) {
+                    SearchFilter.SPOTIFY -> false
+                    SearchFilter.YOUTUBE_MUSIC -> it is SongItem && isYouTubeVideoId(it.id)
                     SearchFilter.ADDONS -> it is SongItem && it.id.isAddonTrack
                     SearchFilter.SONG -> it is SongItem && !it.isPodcast && !it.isVideoSong
                     SearchFilter.VIDEO -> it is SongItem && it.isVideoSong
@@ -1852,7 +1909,7 @@ class YouTubeRepository(
 
     suspend fun getSongPlayerInformation(videoId: String): SongPlayerInformation? =
         try {
-            soundCloud?.let {
+            soundCloud?.takeUnless { isYouTubeVideoId(videoId) }?.let {
                 return it.track(videoId)?.let { song ->
                     SongPlayerInformation(
                         title = song.title,
@@ -1912,7 +1969,7 @@ class YouTubeRepository(
         videoId: String,
         languageTag: String,
     ): SongWatchInformation? {
-        soundCloud?.let { return soundCloudOrNull { it.trackDetails(videoId) } }
+        soundCloud?.takeUnless { isYouTubeVideoId(videoId) }?.let { return soundCloudOrNull { it.trackDetails(videoId) } }
         val session = innerTube.sessionSnapshot()
         val requestTube = innerTube.createIsolatedSession(true)
         requestTube.locale = requestTube.locale.copy(hl = languageTag)
@@ -2601,13 +2658,15 @@ class YouTubeRepository(
         playlistId: String = "RDAMVM$videoId",
         params: String? = null,
     ): RadioQueuePage {
-        soundCloud?.let { return RadioQueuePage(BlockedContent.filterSongs(it.relatedTracks(videoId)), emptyList()) }
+        soundCloud
+            ?.takeUnless {
+                isYouTubeVideoId(videoId)
+            }?.let { return RadioQueuePage(BlockedContent.filterSongs(it.relatedTracks(videoId)), emptyList()) }
         val page = parseRadioQueueResponse(nextResponse(videoId, playlistId, params))
         return page.copy(songs = BlockedContent.filterSongs(page.songs))
     }
 
     suspend fun continueRadioQueue(continuation: String): RadioQueuePage {
-        if (usesSoundCloud) return RadioQueuePage(emptyList(), emptyList())
         val page = parseRadioQueueResponse(nextResponse(continuation = continuation))
         return page.copy(songs = BlockedContent.filterSongs(page.songs))
     }
@@ -2627,7 +2686,10 @@ class YouTubeRepository(
 
     suspend fun startArtistRadio(channelId: String): List<SongItem> {
         return try {
-            soundCloud?.let { return BlockedContent.filterSongs(it.artistTracks(channelId)) }
+            soundCloud
+                ?.takeIf {
+                    channelId.startsWith(SoundCloudKind.ARTIST.prefix)
+                }?.let { return BlockedContent.filterSongs(it.artistTracks(channelId)) }
             val session = innerTube.sessionSnapshot()
             val artistResponse =
                 innerTube
@@ -2677,8 +2739,15 @@ class YouTubeRepository(
                     }.associateBy(SongItem::id)
             val legacyIds = ids.filterNot { it.startsWith(SoundCloudKind.TRACK.prefix) }
             val local = if (legacyIds.isEmpty()) emptyMap() else offlineSongMetadata(legacyIds).associateBy(SongItem::id)
-            return ids.mapNotNull { id -> if (id.startsWith(SoundCloudKind.TRACK.prefix)) fetched[id] ?: stored[id] else local[id] }
+            val youtubeIds = legacyIds.filter { isYouTubeVideoId(it) && it !in local && it !in stored }
+            val youtube = getYouTubeSongsMetadata(youtubeIds).associateBy(SongItem::id)
+            return ids.mapNotNull { id -> fetched[id] ?: stored[id] ?: local[id] ?: youtube[id] }
         }
+        return getYouTubeSongsMetadata(videoIds)
+    }
+
+    private suspend fun getYouTubeSongsMetadata(videoIds: List<String>): List<SongItem> {
+        if (videoIds.isEmpty()) return emptyList()
         val session = innerTube.sessionSnapshot()
         return videoIds.distinct().chunked(50).flatMap { ids ->
             try {

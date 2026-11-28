@@ -4,7 +4,7 @@ MetroWave is an independent, open-source SoundCloud music client forked from Met
 
 ## MetroWave product direction
 
-- SoundCloud is the only built-in music service. Use the existing SoundCloud backend and NewPipeExtractor integration. Do not restore YouTube Music, InnerTube-based playback, YouTube account integration or YouTube-specific UI. Treat remaining upstream references as legacy code, not product requirements.
+- SoundCloud is the default catalog. Support explicit YouTube Music song searches and playback, and match Spotify recordings to playable YouTube Music songs. Keep account actions scoped to their provider.
 - Preserve the existing player and library experience while fixing SoundCloud search, recommendations, playback, playlists, history and supported account functionality. Do not claim unsupported API capabilities or invent data.
 - Use Material 3 Expressive (M3E), not Liquid Glass. Prefer existing Compose components and expressive motion, including the wavy player progress indicator where requested. Keep the interface responsive and avoid unnecessary recomposition or network calls.
 - SoundCloud comments are an allowed feature. Preserve existing comments functionality and use a recognizable comments icon.

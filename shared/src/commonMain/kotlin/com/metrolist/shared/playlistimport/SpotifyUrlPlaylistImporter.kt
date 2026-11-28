@@ -32,6 +32,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import meow.nyx.spotlib.TrackItem
 import org.jetbrains.compose.resources.getString
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
@@ -182,12 +183,33 @@ object SpotifyUrlPlaylistImporter {
         }
     }
 
-    private suspend fun loadFromEmbed(
+    private val trackLink = Regex("""https://open\.spotify\.com/(?:intl-[a-zA-Z-]+/)?track/([A-Za-z0-9]{22})/?(?:[?#].*)?""")
+    private val trackUri = Regex("""spotify:track:([A-Za-z0-9]{22})""")
+
+    internal fun trackId(query: String): String? =
+        (trackLink.matchEntire(query.trim()) ?: trackUri.matchEntire(query.trim()))?.groupValues?.get(1)
+
+    internal suspend fun readTrack(id: String): TrackItem {
+        val track = entity(readEmbed("track", id))
+        val title = (track["name"] ?: track["title"])?.jsonPrimitive?.contentOrNull
+        val artists =
+            (track["artists"] as? JsonArray)
+                .orEmpty()
+                .mapNotNull {
+                    (it as? JsonObject)?.get("name")?.jsonPrimitive?.contentOrNull
+                }.ifEmpty { listOfNotNull(track["subtitle"]?.jsonPrimitive?.contentOrNull) }
+        return TrackItem(
+            "spotify:track:$id",
+            requireNotNull(title),
+            artists = artists,
+            durationMs = (track["duration"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull(),
+        )
+    }
+
+    private suspend fun readEmbed(
         type: String,
         id: String,
-        fallbackTitles: PlaylistImportFallbackTitles?,
-        onProgress: (loaded: Int, total: Int?) -> Unit,
-    ): Result<ImportedPlaylistData> {
+    ): JsonObject {
         val embedUrl = "https://open.spotify.com/embed/$type/$id"
         val response =
             withTimeoutOrNull(15_000.milliseconds) {
@@ -198,29 +220,38 @@ object SpotifyUrlPlaylistImporter {
             } ?: throw ImportException(ImportErrorKey.IncompleteSource)
         val html = response.bodyAsTextLimited(MAX_EMBED_HTML_BYTES)
         if (!response.status.isSuccess() || html.isNullOrBlank()) {
-            return Result.failure(IllegalStateException("Spotify $type not found (HTTP ${response.status.value})"))
+            error("Spotify $type not found (HTTP ${response.status.value})")
         }
 
         val scriptMatch =
             Regex("""<script id="__NEXT_DATA__"[^>]*>(.*?)</script>""", RegexOption.DOT_MATCHES_ALL).find(html)
-                ?: return Result.failure(IllegalStateException("Could not parse Spotify embed payload"))
+                ?: error("Could not parse Spotify embed payload")
 
         val nextData = scriptMatch.groupValues[1]
-        val root = json.parseToJsonElement(nextData).jsonObject
+        return json.parseToJsonElement(nextData).jsonObject
+    }
 
-        val entity =
-            root["props"]
-                ?.jsonObject
-                ?.get("pageProps")
-                ?.jsonObject
-                ?.get("state")
-                ?.jsonObject
-                ?.get("data")
-                ?.jsonObject
-                ?.get("entity")
-                ?.jsonObject
-                ?: return Result.failure(IllegalStateException("Spotify metadata not found in embed"))
+    private fun entity(root: JsonObject): JsonObject =
+        root["props"]
+            ?.jsonObject
+            ?.get("pageProps")
+            ?.jsonObject
+            ?.get("state")
+            ?.jsonObject
+            ?.get("data")
+            ?.jsonObject
+            ?.get("entity")
+            ?.jsonObject
+            ?: error("Spotify metadata not found in embed")
 
+    private suspend fun loadFromEmbed(
+        type: String,
+        id: String,
+        fallbackTitles: PlaylistImportFallbackTitles?,
+        onProgress: (loaded: Int, total: Int?) -> Unit,
+    ): Result<ImportedPlaylistData> {
+        val root = readEmbed(type, id)
+        val entity = entity(root)
         val title =
             entity["name"]?.jsonPrimitive?.contentOrNull
                 ?: entity["title"]?.jsonPrimitive?.contentOrNull
