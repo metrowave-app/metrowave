@@ -43,8 +43,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
@@ -102,7 +100,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import coil3.SingletonImageLoader
@@ -128,7 +125,6 @@ import com.metrolist.shared.generated.resources.app_font_reset
 import com.metrolist.shared.generated.resources.app_font_reset_description
 import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.app_name
-import com.metrolist.shared.generated.resources.automatic
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.calculating
 import com.metrolist.shared.generated.resources.cancel
@@ -143,8 +139,6 @@ import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.export_logs
 import com.metrolist.shared.generated.resources.home
-import com.metrolist.shared.generated.resources.import_provider_spotify
-import com.metrolist.shared.generated.resources.import_source_youtube_music
 import com.metrolist.shared.generated.resources.lastfm_session_expired_description
 import com.metrolist.shared.generated.resources.lastfm_session_expired_title
 import com.metrolist.shared.generated.resources.library
@@ -152,7 +146,6 @@ import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.logo
-import com.metrolist.shared.generated.resources.music_search_source_soundcloud
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
 import com.metrolist.shared.generated.resources.offline_mode
@@ -176,7 +169,6 @@ import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.EpisodeItem
-import com.metrolist.shared.model.MusicSearchSource
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -205,6 +197,7 @@ import com.metrolist.shared.storage.isAvailableDownload
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.YouTubeSyncSnackbar
 import com.metrolist.shared.ui.components.AccountPopupDialog
+import com.metrolist.shared.ui.components.MusicSearchSourceMenu
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.COLLAPSED_ANCHOR
@@ -2186,56 +2179,3 @@ fun MobileApp(
         }
     }
 }
-
-@Composable
-private fun MusicSearchSourceMenu(
-    selected: MusicSearchSource,
-    onSelect: (MusicSearchSource) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box(modifier) {
-        val selectedLabel = stringResource(selected.labelResource)
-        TextButton(
-            onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = selectedLabel,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Text("▾")
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.fillMaxWidth(0.5f),
-        ) {
-            MusicSearchSource.entries.forEach { source ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = stringResource(source.labelResource),
-                            color = if (source == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        )
-                    },
-                    onClick = {
-                        expanded = false
-                        onSelect(source)
-                    },
-                )
-            }
-        }
-    }
-}
-
-private val MusicSearchSource.labelResource
-    get() =
-        when (this) {
-            MusicSearchSource.AUTO -> Res.string.automatic
-            MusicSearchSource.YOUTUBE_MUSIC -> Res.string.import_source_youtube_music
-            MusicSearchSource.SPOTIFY -> Res.string.import_provider_spotify
-            MusicSearchSource.SOUNDCLOUD -> Res.string.music_search_source_soundcloud
-        }

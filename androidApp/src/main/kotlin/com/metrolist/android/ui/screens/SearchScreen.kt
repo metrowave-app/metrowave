@@ -143,6 +143,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.android.utils.isAndroidAutomotive
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -245,6 +246,11 @@ fun SearchScreen(
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isTv = LocalIsTv.current
+    val musicSearchSource = Settings.shared.mobileMusicSearchSource
+    val isAutomotive = remember(context) { context.isAndroidAutomotive() }
+    LaunchedEffect(searchViewModel, musicSearchSource, isTv, isAutomotive) {
+        if (!isTv && !isAutomotive) searchViewModel.shared.selectSource(musicSearchSource)
+    }
     val density = LocalDensity.current
     val fullWindowWidth =
         with(density) {
