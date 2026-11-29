@@ -431,6 +431,8 @@ configurations
         it.name in setOf("debugRuntimeClasspath", "releaseRuntimeClasspath", "benchmarkRuntimeClasspath", "izzyRuntimeClasspath")
     }.configureEach {
         exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
+        // NewPipe uses Rhino directly. The JSR-223 adapter requires javax.script, which Android lacks.
+        exclude(group = "org.mozilla", module = "rhino-engine")
     }
 
 dependencies {
