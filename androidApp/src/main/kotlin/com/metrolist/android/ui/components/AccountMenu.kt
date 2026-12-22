@@ -7,15 +7,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.LocalContext
-import com.metrolist.shared.auth.AuthManager
-import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.soundcloud_account
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AccountPopupDialog
 import com.metrolist.shared.ui.tv.RequestTvFocus
 import com.metrolist.shared.ui.tv.tvFocusHighlight
-import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AccountMenu(
@@ -23,39 +18,31 @@ fun AccountMenu(
     library: Boolean,
     onNavigateToLogin: () -> Unit,
     onNavigateToTokenLogin: () -> Unit,
-    onNavigateToSwitchChannel: () -> Unit,
     onNavigateToHistory: (() -> Unit)? = null,
     onNavigateToStatistics: () -> Unit,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onLogout: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val authManager = remember(context) { AuthManager() }
     val initialFocusRequester = remember { FocusRequester() }
     var logoutAfterClose by remember { mutableStateOf(false) }
     RequestTvFocus(initialFocusRequester)
 
     AccountPopupDialog(
-        soundCloudAccount = library,
-        isSignedIn = if (library) Settings.shared.soundCloudSession.isNotBlank() else authManager.isLoggedIn,
-        accountName = if (library) stringResource(Res.string.soundcloud_account) else authManager.accountName.takeIf { it.isNotBlank() },
-        accountSubtitle =
-            if (library) {
-                null
-            } else {
-                authManager.accountChannelHandle
-                    .ifBlank { authManager.accountEmail }
-                    .takeIf { it.isNotBlank() }
-            },
-        accountImageUrl = if (library) null else authManager.accountThumbnail.takeIf { it.isNotBlank() },
+        soundCloudAccount = true,
+        showAccount = !library,
+        showIntegrations = !library,
+        isSignedIn = Settings.shared.soundCloudSession.isNotBlank(),
+        accountName = null,
+        accountSubtitle = null,
+        accountImageUrl = null,
         onDismiss = {
             onClose()
             if (logoutAfterClose) onLogout()
         },
         onSignIn = onNavigateToLogin,
         onTokenLogin = onNavigateToTokenLogin,
-        onSwitchChannel = onNavigateToSwitchChannel,
+        onSwitchChannel = onNavigateToLogin,
         onNavigateToHistory = onNavigateToHistory,
         onNavigateToStatistics = onNavigateToStatistics,
         onNavigateToIntegrations = onNavigateToIntegrations,

@@ -90,6 +90,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.settings.SettingsNavigationRow
 import com.metrolist.shared.ui.utils.segmentedGroupShape
@@ -123,6 +124,7 @@ fun AccountMenu(
     initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
     soundCloudAccount: Boolean = false,
+    showAccount: Boolean = true,
     afterMenuContent: (@Composable ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
 ) {
     val dismissal = remember { AccountMenuDismissal() }
@@ -201,6 +203,7 @@ fun AccountMenu(
                 initialFocusRequester = initialFocusRequester,
                 focusModifier = focusModifier,
                 soundCloudAccount = soundCloudAccount,
+                showAccount = showAccount,
                 afterMenuContent = afterMenuContent,
             )
         }
@@ -240,6 +243,7 @@ internal fun AccountMenuContent(
     initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
     soundCloudAccount: Boolean = false,
+    showAccount: Boolean = true,
     afterMenuContent: (@Composable ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -265,58 +269,78 @@ internal fun AccountMenuContent(
         modifier = Modifier.verticalScrollWithDrag(rememberScrollState()).then(modifier),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AccountMenuGroup(Modifier.expressiveEntrance(0)) {
-            AccountMenuHero(
-                soundCloudAccount = soundCloudAccount,
-                isSignedIn = isSignedIn,
-                accountName = profile?.username ?: accountName,
-                accountSubtitle = if (profile?.username != null) accountName else accountSubtitle,
-                accountImageUrl = profile?.avatar ?: accountImageUrl,
-                onClick = {
-                    onDismiss(if (isSignedIn && !soundCloudAccount) onNavigateToSettings else onSignIn)
-                },
-                onAvatarClick = {
-                    onDismiss(if (isSignedIn) onSwitchChannel else onSignIn)
-                },
-                onLogout = { showLogoutDialog = true },
-                isLoggingOut = isLoggingOut,
-                initialFocusRequester = initialFocusRequester,
-                focusModifier = focusModifier,
-            )
-            val tokenInteraction = remember { MutableInteractionSource() }
-            val tokenPressed by tokenInteraction.collectIsPressedAsState()
-            val tokenShape = segmentedGroupShape(isFirst = false, isLast = true, pressed = tokenPressed)
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .then(focusModifier(tokenShape))
-                        .clip(tokenShape)
-                        .background(colorScheme.surfaceContainer)
-                        .clickable(interactionSource = tokenInteraction, indication = ripple(), role = Role.Button) {
-                            onDismiss(onTokenLogin)
-                        }.padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    MetrolistIcons.Outlined.Token,
-                    contentDescription = null,
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    stringResource(
-                        when {
-                            soundCloudAccount -> Res.string.soundcloud_token_login
-                            isSignedIn -> Res.string.account_login_with_token_hint
-                            else -> Res.string.account_login_with_token
+        if (showAccount) {
+            val soundCloudSignedOut = soundCloudAccount && !isSignedIn
+            if (soundCloudSignedOut) {
+                AccountMenuGroup(Modifier.expressiveEntrance(0)) {
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.soundcloud_sign_in),
+                        icon = MetrolistIconsBrand.SoundCloud,
+                        iconSize = 28.dp,
+                        iconTint = colorScheme.primary,
+                        first = true,
+                        last = true,
+                        onClick = { onDismiss(onSignIn) },
+                        modifier = initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier,
+                        focusModifier = focusModifier,
+                    )
+                }
+            }
+            AccountMenuGroup(Modifier.expressiveEntrance(1)) {
+                if (!soundCloudSignedOut) {
+                    AccountMenuHero(
+                        soundCloudAccount = soundCloudAccount,
+                        isSignedIn = isSignedIn,
+                        accountName = profile?.username ?: accountName,
+                        accountSubtitle = if (profile?.username != null) accountName else accountSubtitle,
+                        accountImageUrl = profile?.avatar ?: accountImageUrl,
+                        onClick = {
+                            onDismiss(if (isSignedIn && !soundCloudAccount) onNavigateToSettings else onSignIn)
                         },
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                )
+                        onAvatarClick = {
+                            onDismiss(if (isSignedIn) onSwitchChannel else onSignIn)
+                        },
+                        onLogout = { showLogoutDialog = true },
+                        isLoggingOut = isLoggingOut,
+                        initialFocusRequester = initialFocusRequester,
+                        focusModifier = focusModifier,
+                    )
+                }
+                val tokenInteraction = remember { MutableInteractionSource() }
+                val tokenPressed by tokenInteraction.collectIsPressedAsState()
+                val tokenShape = segmentedGroupShape(isFirst = soundCloudSignedOut, isLast = true, pressed = tokenPressed)
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .then(focusModifier(tokenShape))
+                            .clip(tokenShape)
+                            .background(colorScheme.surfaceContainer)
+                            .clickable(interactionSource = tokenInteraction, indication = ripple(), role = Role.Button) {
+                                onDismiss(onTokenLogin)
+                            }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        MetrolistIcons.Outlined.Token,
+                        contentDescription = null,
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        stringResource(
+                            when {
+                                soundCloudAccount -> Res.string.soundcloud_token_login
+                                isSignedIn -> Res.string.account_login_with_token_hint
+                                else -> Res.string.account_login_with_token
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 

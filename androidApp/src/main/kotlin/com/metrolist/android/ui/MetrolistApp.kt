@@ -243,7 +243,6 @@ import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.update.GitHubRelease
 import com.metrolist.android.utils.isAndroidAutomotive
 import com.metrolist.android.utils.isAndroidTv
-import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.PlaybackViewModel
 import com.metrolist.android.widget.PlaylistWidgetReceiver
@@ -294,7 +293,6 @@ import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.soundcloud_service_name
-import com.metrolist.shared.generated.resources.soundcloud_account
 import com.metrolist.shared.generated.resources.import_provider_spotify
 import com.metrolist.shared.model.MusicSearchSource
 import com.metrolist.shared.generated.resources.update_pending
@@ -1034,13 +1032,8 @@ fun MetrolistApp(
                         AccountMenu(
                             onClose = { showAccountMenu = false },
                             library = inLibrary,
-                            onNavigateToLogin = { if (inLibrary) openSoundCloud() else navigator.navigate(Screen.Login) },
-                            onNavigateToTokenLogin = {
-                                if (inLibrary) libraryAccount = LibraryAccount.Token else navigator.navigate(Screen.TokenLogin)
-                            },
-                            onNavigateToSwitchChannel = {
-                                if (inLibrary) openSoundCloud() else navigator.navigate(Screen.SwitchChannel)
-                            },
+                            onNavigateToLogin = ::openSoundCloud,
+                            onNavigateToTokenLogin = { libraryAccount = LibraryAccount.Token },
                             onNavigateToHistory =
                                 if (navigationState.topLevelRoute == Screen.Library) {
                                     { navigator.navigate(Screen.History) }
@@ -1050,23 +1043,7 @@ fun MetrolistApp(
                             onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
                             onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                             onNavigateToSettings = { navigator.navigate(Screen.Settings) },
-                            onLogout = logout@{
-                                if (inLibrary) {
-                                    Settings.shared.soundCloudSession = ""
-                                    return@logout
-                                }
-                                coroutineScope.launch {
-                                    authManager.clearAllCredentials()
-                                    context.packageManager
-                                        .getLaunchIntentForPackage(context.packageName)
-                                        ?.apply {
-                                            addFlags(
-                                                Intent.FLAG_ACTIVITY_NEW_TASK or
-                                                    Intent.FLAG_ACTIVITY_CLEAR_TASK,
-                                            )
-                                        }?.let(context::startActivitySafely)
-                                }
-                            },
+                            onLogout = { Settings.shared.soundCloudSession = "" },
                         )
                     }
                 }
@@ -1616,20 +1593,17 @@ fun MetrolistApp(
                                                             )
                                                         }
                                                     }
-                                                    if (inLibrary && !usesDirectionalNavigation) {
-                                                        val spotify = Settings.shared.mobileMusicSearchSource == MusicSearchSource.SPOTIFY
+                                                    if (inLibrary &&
+                                                        !usesDirectionalNavigation &&
+                                                        Settings.shared.mobileMusicSearchSource == MusicSearchSource.SPOTIFY
+                                                    ) {
                                                         TopBarIconButton(
                                                             floating = useFloatingTopBar,
-                                                            onClick = {
-                                                                if (spotify) libraryAccount = LibraryAccount.Spotify else openSoundCloud()
-                                                            },
+                                                            onClick = { libraryAccount = LibraryAccount.Spotify },
                                                         ) {
                                                             Icon(
-                                                                if (spotify) MetrolistIconsBrand.Spotify else MetrolistIconsBrand.SoundCloud,
-                                                                contentDescription =
-                                                                    stringResource(
-                                                                        if (spotify) Res.string.import_provider_spotify else Res.string.soundcloud_account,
-                                                                    ),
+                                                                MetrolistIconsBrand.Spotify,
+                                                                contentDescription = stringResource(Res.string.import_provider_spotify),
                                                             )
                                                         }
                                                     }

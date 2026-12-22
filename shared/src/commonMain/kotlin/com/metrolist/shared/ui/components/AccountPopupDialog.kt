@@ -47,6 +47,7 @@ fun AccountPopupDialog(
     initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
     soundCloudAccount: Boolean = false,
+    showAccount: Boolean = true,
     afterMenuContent: (@Composable ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
 ) {
     if (LocalUseDesktopUi.current) {
@@ -70,6 +71,7 @@ fun AccountPopupDialog(
             initialFocusRequester = initialFocusRequester,
             focusModifier = focusModifier,
             soundCloudAccount = soundCloudAccount,
+            showAccount = showAccount,
             afterMenuContent = afterMenuContent,
             alignToAnchorEnd = true,
         )
@@ -131,6 +133,7 @@ fun AccountPopupDialog(
                                 initialFocusRequester = initialFocusRequester,
                                 focusModifier = focusModifier,
                                 soundCloudAccount = soundCloudAccount,
+                                showAccount = showAccount,
                                 afterMenuContent = afterMenuContent,
                             )
                         }
