@@ -1,0 +1,15 @@
+
+name: Build Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    uses: ./.github/workflows/reusable-desktop-windows.yml
+    with:
+      architectures: '["x64"]'
+      run-verification: true
+      upload-artifact: true
+      upload-sentry: false
+    secrets: inherit
