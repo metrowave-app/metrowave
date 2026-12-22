@@ -308,7 +308,8 @@ class HomeViewModel(
                 emit(account.source to sections)
             }
 
-    private class ProviderHomeAccount(
+    // A data class so that snapshotFlow only emits, and reloads the shelves, when a value changes.
+    private data class ProviderHomeAccount(
         val source: MusicSearchSource,
         val spotifyGeneration: Long?,
         val soundCloudToken: String?,
