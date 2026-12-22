@@ -296,6 +296,8 @@ class Settings(
     var soundCloudSession by preference(SoundCloudSessionKey, "")
     var spotifyHomeEnabled by preference(true)
     var spotifySearchEnabled by preference(false)
+    var providerSyncLinks by preference("")
+    var providerAutoSync by preference(false)
 
     private var storedAppLanguage by preference(AppLanguageKey, "SYSTEM")
     var appLanguage: String

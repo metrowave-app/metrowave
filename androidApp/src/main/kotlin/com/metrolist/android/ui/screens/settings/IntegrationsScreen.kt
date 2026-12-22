@@ -72,7 +72,7 @@ fun IntegrationsScreen(
                     SoundCloudLoginScreen(busy, error, clearError, onToken, onClose)
                 },
                 onOpenYouTubeMusicLogin = onNavigateToYouTubeMusicLogin,
-                onPlaySpotify = { tracks -> playerConnection?.playQueue(tracks, finite = true) },
+                onPlayProviderSongs = { tracks -> playerConnection?.playQueue(tracks, finite = true) },
                 onClose = onNavigateBack,
                 bottomContentPadding = LocalMiniPlayerBottomInset.current,
                 initialPage = initialPage,

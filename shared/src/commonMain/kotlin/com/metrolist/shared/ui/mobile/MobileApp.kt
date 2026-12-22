@@ -1362,7 +1362,7 @@ fun MobileApp(
                                             spotifyLogin = spotifyLogin,
                                             soundCloudLogin = soundCloudLogin,
                                             onOpenYouTubeMusicLogin = { open(MobileRoute.Login(isSwitchingChannel = false)) },
-                                            onPlaySpotify = { tracks ->
+                                            onPlayProviderSongs = { tracks ->
                                                 tracks.firstOrNull()?.let { playbackController.play(it, tracks) }
                                             },
                                             onClose = ::back,

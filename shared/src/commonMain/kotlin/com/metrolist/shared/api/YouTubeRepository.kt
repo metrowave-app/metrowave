@@ -1723,6 +1723,16 @@ class YouTubeRepository(
                 }.let { BlockedContent.filterSongs(it) }
         }
 
+    /** Matches each track, keyed by its Spotify URI. Tracks without a playable recording are left out. */
+    internal suspend fun matchSpotifyTracks(tracks: List<TrackItem>): Map<String, SongItem> =
+        coroutineScope {
+            tracks
+                .chunked(4)
+                .flatMap { batch ->
+                    batch.map { track -> async { spotifyRecording(track)?.let { track.uri to it } } }.awaitAll().filterNotNull()
+                }.toMap()
+        }
+
     private val spotifyHomeLock = Mutex()
     private var spotifyHomeCache: Pair<List<SongItem>, TimeMark>? = null
     private var spotifyHomeGeneration = -1L

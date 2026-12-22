@@ -43,6 +43,7 @@ import com.metrolist.shared.model.isPodcastChip
 import com.metrolist.shared.model.mergeAndDeduplicateHomeSections
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.model.withoutRegionalCharts
+import com.metrolist.shared.providersync.ProviderSync
 import com.metrolist.shared.settings.AiSlopBlocklist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenHomeItems
@@ -458,6 +459,7 @@ class HomeViewModel(
 
     init {
         AuthManager().restorePersistedSession()
+        ProviderSync.autoSync()
         val restoreGeneration = contentLoadGeneration
         scope.launch {
             val cacheStart = TimeSource.Monotonic.markNow()

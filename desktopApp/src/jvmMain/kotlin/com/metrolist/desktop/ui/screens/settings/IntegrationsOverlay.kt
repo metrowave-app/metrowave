@@ -71,7 +71,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                         spotifyLogin = { busy, error, _, onCookie, onClose ->
                             SpotifyLoginDialog(busy, error != null, onClose, onCookie)
                         },
-                        onPlaySpotify = { tracks -> tracks.firstOrNull()?.let { PlayerState.playTrack(it, tracks) } },
+                        onPlayProviderSongs = { tracks -> tracks.firstOrNull()?.let { PlayerState.playTrack(it, tracks) } },
                         onClose = close,
                         initialPage = UiState.integrationsInitialPage,
                         playbackPosition = PlayerState.playbackPosition,

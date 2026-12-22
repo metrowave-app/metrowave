@@ -407,6 +407,12 @@ Android and desktop share the JVM cast sessions. Connecting and replacing media 
 
 Desktop song selection, skips, receiver EOF and Radio use one transition owner. A new selection cancels the pending job, and EOF waits while a selection resolves. Media replacement keeps the receiver connected and publishes the loaded queue occurrence. Failed resolution stops the old receiver before selecting the failed song. Disconnect cancels cast resolution and continues the selected occurrence locally. Starting Radio from the current cast song keeps its receiver position and playback intent. DLNA/Sonos completion uses the last PLAYING position and the measured poll interval when STOPPED resets RelTime. Explicit Stop requests do not advance the queue.
 
+### Spotify and SoundCloud sync
+
+**Keep synced** on a Spotify or SoundCloud playlist, or on liked songs, creates a local playlist that mirrors it. Sync is one-way and only reads from the provider. Edits to the copy are replaced on the next sync. **Stop syncing** keeps the copy, and deleting the copy ends the sync on its next run.
+
+Each link records the provider account that created it. Another account never writes to that copy. A failed request, an empty answer for a collection that had tracks, or a result with no playable track leaves the copy unchanged. Spotify tracks reuse their earlier matches, so a failed lookup does not drop a song that was already there. **Sync automatically** is off by default and refreshes copies older than six hours when Home starts or a provider page opens. Links are stored in settings, so no database migration is involved.
+
 ### Discord
 
 Discord initializes only once the integration is enabled or its settings open; Android OAuth callbacks also initialize it. Clearing presence starts a 30-second idle grace period, after which the gateway closes but credentials stay. Playback reconnects. Known offline state suspends retries until the network monitor reports connectivity. Handshakes time out after 15 seconds and retry with capped backoff.

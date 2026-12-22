@@ -118,7 +118,7 @@ data class SharedIntegrationsHost(
     val spotifyLogin: SpotifyLoginContent? = null,
     val soundCloudLogin: ProviderSessionLoginContent? = null,
     val onOpenYouTubeMusicLogin: (() -> Unit)? = null,
-    val onPlaySpotify: (List<SongItem>) -> Unit = {},
+    val onPlayProviderSongs: (List<SongItem>) -> Unit = {},
     val startSoundCloudLogin: Boolean = false,
 )
 
@@ -316,7 +316,7 @@ private fun buildIntegrationsRegistry(
             tone = SettingsTone.GREEN,
         ) {
             group("spotify", "") {
-                custom("spotifyAccount", title) { SpotifyIntegrationContent(login, host.onPlaySpotify) }
+                custom("spotifyAccount", title) { SpotifyIntegrationContent(login, host.onPlayProviderSongs, host.onOpenUrl) }
             }
         }
     }
@@ -329,7 +329,14 @@ private fun buildIntegrationsRegistry(
         tone = SettingsTone.ORANGE,
     ) {
         group("soundCloud", "") {
-            custom("soundCloudAccount", soundCloud) { SoundCloudIntegrationContent(host.soundCloudLogin) }
+            custom("soundCloudAccount", soundCloud) {
+                SoundCloudIntegrationContent(
+                    loginContent = host.soundCloudLogin,
+                    onPlay = host.onPlayProviderSongs,
+                    showLinkImport = true,
+                    onOpenUrl = host.onOpenUrl,
+                )
+            }
         }
     }
     val youtubeMusic = stringResource(Res.string.import_source_youtube_music)

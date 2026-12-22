@@ -506,6 +506,32 @@ class PlaylistImportManager(
         return failure
     }
 
+    /** Saves [playlist] and makes [songs] its exact contents, in order. */
+    internal suspend fun replaceLocalPlaylist(
+        playlist: PlaylistEntity,
+        songs: List<SongItem>,
+    ) {
+        require(playlist.isLocal)
+        database.useWriterConnection { connection ->
+            connection.immediateTransaction {
+                val dao = database.dao()
+                dao.upsert(
+                    playlist.copy(
+                        remoteSongCount = songs.size,
+                        lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                    ),
+                )
+                dao.clearPlaylist(playlist.id)
+                val occurrences = mutableMapOf<String, Int>()
+                songs.forEachIndexed { position, song ->
+                    val occurrence = (occurrences[song.id] ?: 0) + 1
+                    occurrences[song.id] = occurrence
+                    persistSong(playlist, song, position, occurrence)
+                }
+            }
+        }
+    }
+
     private suspend fun persistSong(
         playlist: PlaylistEntity,
         song: SongItem,

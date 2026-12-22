@@ -178,8 +178,9 @@ internal object SoundCloudAccount {
     }
 
     suspend fun download(trackId: String): PlaybackResource {
-        val permalink = soundCloudUrl(trackId, SoundCloudKind.TRACK)
-            ?: throw SoundCloudDownloadException(SoundCloudDownloadFailure.INVALID_RESPONSE)
+        val permalink =
+            soundCloudUrl(trackId, SoundCloudKind.TRACK)
+                ?: throw SoundCloudDownloadException(SoundCloudDownloadFailure.INVALID_RESPONSE)
         val token = Settings.shared.soundCloudSession
         if (!tokenPattern.matches(token)) throw SoundCloudDownloadException(SoundCloudDownloadFailure.SIGN_IN)
         val session = Session(SOUNDCLOUD_WEB_API, token, webClientId = soundCloudAccountWebClientId())
@@ -230,6 +231,7 @@ internal object SoundCloudAccount {
     data class Profile(
         val username: String?,
         val avatar: String?,
+        val id: String,
     )
 
     suspend fun profile(token: String): Profile? = session(token).profile
@@ -255,7 +257,7 @@ internal object SoundCloudAccount {
                 val url = runCatching { Url(value) }.getOrNull()
                 url != null && url.protocol == URLProtocol.HTTPS && url.host.endsWith(".sndcdn.com")
             }
-        return Session(session.origin, token, userId, session.webClientId, Profile(data.text("username"), avatar))
+        return Session(session.origin, token, userId, session.webClientId, Profile(data.text("username"), avatar, userId))
     }
 
     private class Session(
@@ -411,8 +413,8 @@ internal fun soundCloudDownloadTrackId(track: JsonObject): String? {
 
 internal fun soundCloudAccountTrackId(track: JsonObject): String? {
     if (track.text("kind")?.let { it != "track" } == true) return null
-    fun numericId(value: String) =
-        value.removePrefix("soundcloud:tracks:").takeIf { id -> id.isNotEmpty() && id.all { it in '0'..'9' } }
+
+    fun numericId(value: String) = value.removePrefix("soundcloud:tracks:").takeIf { id -> id.isNotEmpty() && id.all { it in '0'..'9' } }
 
     val id = track.text("id")?.let { numericId(it) ?: return null }
     val urn = track.text("urn")?.let { numericId(it) ?: return null }
