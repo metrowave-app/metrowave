@@ -1,0 +1,108 @@
+name: Build and Release MetroWave
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. v1.0.0)'
+        required: true
+        default: 'v0.2.2-beta'
+
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Build release APK
+    uses: ./.github/workflows/reusable-android-build.yml
+    permissions:
+      contents: read
+    with:
+      variant: release
+      upload-artifact: true
+      artifact-name: android
+      require-signing: true
+    secrets:
+      KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH || secrets.KEYSTORE }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+      LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
+
+  ios:
+    name: Build IPA
+    # Standard Intel runner has 14 GB RAM (ARM64 runner has 7 GB).
+    # Xcode still targets arm64 iPhone devices, not the host architecture.
+    runs-on: macos-26-intel
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build iOS
+        run: |
+          chmod +x gradlew
+          sysctl hw.memsize
+          # Xcode invokes Gradle itself; configure its heap before archiving.
+          mkdir -p "$HOME/.gradle"
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx9g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8' 'org.gradle.workers.max=1' 'org.gradle.parallel=false' 'kotlin.native.binary.enableReleaseBinaryCache=true' 'kotlin.internal.native.enableReleaseBinaryCache=true' > "$HOME/.gradle/gradle.properties"
+          bash scripts/build_ios.sh --ipa
+
+      - name: Prepare IPA
+        run: |
+          mkdir -p release
+          cp dist/Metrolist.ipa release/MetroWave.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: release/MetroWave.ipa
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Name the release APK
+        run: mv release/Metrolist.apk release/MetroWave.apk
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.version || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: MetroWave ${{ inputs.version || github.ref_name }}
+          draft: false
+          prerelease: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release/MetroWave.apk
+            release/MetroWave.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
