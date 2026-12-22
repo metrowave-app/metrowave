@@ -7,6 +7,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -162,7 +163,7 @@ internal fun SoundCloudLoginScreen(
                                         }
                                     }
                                 }
-                            loadUrl(SOUNDCLOUD_SIGN_IN_URL)
+                            loadSoundCloudSignIn()
                         }
                     },
                     onRelease = { webView ->
@@ -183,7 +184,7 @@ internal fun SoundCloudLoginScreen(
                                     loading = true
                                     pageFailed = false
                                     onClearError()
-                                    view?.loadUrl(SOUNDCLOUD_SIGN_IN_URL)
+                                    view?.loadSoundCloudSignIn()
                                 },
                             ) { Text(stringResource(Res.string.retry)) }
                         }
@@ -197,6 +198,32 @@ internal fun SoundCloudLoginScreen(
         }
     }
 }
+
+// The WebView cookie store outlives app sign-out, so a leftover token would sign the previous account back in.
+private fun WebView.loadSoundCloudSignIn() {
+    val cookies = CookieManager.getInstance()
+    val storage = WebStorage.getInstance()
+    soundCloudOrigins.forEach(storage::deleteOrigin)
+    val expired =
+        soundCloudOrigins.flatMap { origin ->
+            cookies.getCookie(origin).orEmpty().split(';').map { it.substringBefore('=').trim() }
+                .filter(String::isNotEmpty)
+                .flatMap { name ->
+                    val expiry = "$name=; Max-Age=0; Path=/; Secure"
+                    listOf(origin to expiry, origin to "$expiry; Domain=.soundcloud.com")
+                }
+        }
+    var pending = expired.size
+    if (pending == 0) loadUrl(SOUNDCLOUD_SIGN_IN_URL)
+    expired.forEach { (origin, cookie) ->
+        cookies.setCookie(origin, cookie) {
+            if (--pending == 0) loadUrl(SOUNDCLOUD_SIGN_IN_URL)
+        }
+    }
+}
+
+private val soundCloudOrigins =
+    listOf("https://soundcloud.com", "https://secure.soundcloud.com", "https://m.soundcloud.com", "https://www.soundcloud.com")
 
 private suspend fun WebView.readSoundCloudToken(): String? {
     val page = url?.takeIf(::soundCloudSignInOrigin) ?: return null
