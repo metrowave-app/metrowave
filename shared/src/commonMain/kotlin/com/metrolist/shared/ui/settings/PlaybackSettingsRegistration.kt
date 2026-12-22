@@ -15,6 +15,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.generated.resources.resume_long_tracks
+import com.metrolist.shared.generated.resources.resume_long_tracks_desc
 import com.metrolist.shared.settings.KeepScreenOnMode
 import com.metrolist.shared.settings.LoudnessLevel
 import com.metrolist.shared.settings.Settings
@@ -286,6 +288,12 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 description = stringResource(Res.string.legacy_shuffle_desc),
                 checked = settings.useLegacyShuffle,
             ) { settings.useLegacyShuffle = it }
+            switch(
+                id = "resumeLongTracks",
+                title = stringResource(Res.string.resume_long_tracks),
+                description = stringResource(Res.string.resume_long_tracks_desc),
+                checked = settings.resumeLongTracks,
+            ) { settings.resumeLongTracks = it }
             switch(
                 id = "persistentQueue",
                 title = stringResource(Res.string.persistent_queue),

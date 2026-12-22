@@ -175,7 +175,7 @@ internal class DesktopQueueTransitions(
             scope.launch {
                 val resource = withContext(Dispatchers.IO) { fetch(next) } ?: return@launch
                 if (!allowed() || !hasCurrentTarget() || player.currentPlaybackInstanceId != instanceId) return@launch
-                if (next.isPodcast && episodeResumePosition(next, resource.durationSeconds?.times(1000L) ?: 0L) > 0L) return@launch
+                if (episodeResumePosition(next, resource.durationSeconds?.times(1000L) ?: 0L) > 0L) return@launch
                 val context = currentCoroutineContext()
                 val token =
                     withContext(Dispatchers.IO) {

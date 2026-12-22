@@ -389,7 +389,8 @@ class MusicQueue {
             prefix +
             if (isShuffled) {
                 val (recommendations, explicit) = upcoming.partition { it.song.queueSourceTitle.isRecommendationGeneratedQueueSource() }
-                explicit.shuffled() + recommendations
+                explicit.shuffledSpreadingArtists(prefix.lastOrNull()?.song?.shuffleArtist) { it.song.shuffleArtist } +
+                    recommendations
             } else {
                 upcoming
             }

@@ -434,6 +434,7 @@ class Settings(
     val hasSavedVolume: Boolean get() = settings.hasKey("volume")
     var previousVolume by preference(0.7f)
     var persistentQueue by preference(true)
+    var resumeLongTracks by preference(true)
     var persistentPlaybackPosition by blobPreference(PersistentPlaybackPositionKey)
     var persistentPlaybackState by blobPreference("persistentPlaybackState")
     var promptContinuePlayback by preference(PromptContinuePlaybackKey, false)

@@ -77,6 +77,7 @@ import com.metrolist.shared.generated.resources.youtube_music_sign_in
 import com.metrolist.shared.model.MusicSearchSource
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.shuffledSongs
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.providersync.ProviderSync
 import com.metrolist.shared.providersync.SOUNDCLOUD_LIKES_ID
@@ -307,7 +308,7 @@ private fun SoundCloudLibrary(
         val local = linkOf(playlist)?.let { ProviderSync.localSongs(it) }.orEmpty()
         val songs = local.ifEmpty { tracksOf(playlist).songs }
         check(Settings.shared.soundCloudSession == token)
-        if (songs.isNotEmpty()) onPlay?.invoke(if (shuffle) songs.shuffled() else songs)
+        if (songs.isNotEmpty()) onPlay?.invoke(if (shuffle) songs.shuffledSongs() else songs)
     }
 
     ProviderHero(
@@ -405,7 +406,7 @@ private fun SoundCloudLibrary(
                     onPlay(loaded)
                 }
                 ProviderAction(stringResource(Res.string.shuffle), MetrolistIcons.Filled.Shuffle, loaded.isNotEmpty()) {
-                    onPlay(loaded.shuffled())
+                    onPlay(loaded.shuffledSongs())
                 }
             }
             ProviderSyncButton(link, accountKey != null) { toggleSync(playlist) }

@@ -112,6 +112,7 @@ import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.PodcastPlaybackProgress
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.state.keepsPlaybackPosition
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.JvmPlaybackNetworkMonitor
@@ -3127,7 +3128,7 @@ object PlayerState {
         song: SongItem,
         durationMs: Long = song.duration?.times(1000L) ?: 0L,
     ): Long? {
-        if (!song.isPodcast || isListenTogetherGuest() || deviceConnect.isActive) return null
+        if (!song.keepsPlaybackPosition(durationMs) || isListenTogetherGuest() || deviceConnect.isActive) return null
         podcastProgress.flush()?.join()
         return withContext(Dispatchers.IO) { PodcastLibrary.resumePosition(database, song, durationMs = durationMs) }
     }

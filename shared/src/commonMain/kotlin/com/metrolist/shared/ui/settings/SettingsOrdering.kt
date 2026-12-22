@@ -98,6 +98,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "autoLoadMore",
                         "autoDownloadOnLike",
                         "autoDownloadSavedCollections",
+                        "resumeLongTracks",
                         "persistentQueue",
                         "promptContinuePlayback",
                         "rememberShuffleRepeat",

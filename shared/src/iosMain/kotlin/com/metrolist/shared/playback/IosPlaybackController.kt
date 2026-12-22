@@ -677,7 +677,7 @@ internal class IosPlaybackController(
                                     val resource = resolveAudioResource(nextSong)
                                     currentCoroutineContext().ensureActive()
                                     if (nextQueuedSong == null) return@launch
-                                    if (nextSong.isPodcast && PodcastLibrary.resumePosition(
+                                    if (PodcastLibrary.resumePosition(
                                             database,
                                             nextSong,
                                             durationMs = resource.durationSeconds?.times(1000L) ?: 0L,

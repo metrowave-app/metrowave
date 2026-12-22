@@ -62,6 +62,13 @@ class PodcastResumePositionTest {
         assertEquals(120_000L, podcastResumePosition(episode.copy(duration = null, playbackPositionMs = 120_000L), null))
         assertEquals(0L, podcastResumePosition(episode.copy(playbackProgressPercent = 101), -1L))
         assertEquals(0L, podcastResumePosition(episode.copy(playbackProgressPercent = -1, playbackPositionMs = -1L), null))
-        assertEquals(0L, podcastResumePosition(episode.copy(musicVideoType = null), 120_000L))
+    }
+
+    @Test
+    fun longTracksResumeLikeEpisodesAndShortOnesStartOver() {
+        val track = episode.copy(musicVideoType = null)
+
+        assertEquals(120_000L, podcastResumePosition(track.copy(duration = 7200), 120_000L))
+        assertEquals(0L, podcastResumePosition(track.copy(duration = 600), 120_000L))
     }
 }

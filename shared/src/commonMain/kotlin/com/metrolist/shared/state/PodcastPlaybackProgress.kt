@@ -1,7 +1,6 @@
 package com.metrolist.shared.state
 
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.playback.PLAYBACK_CHECKPOINT_INTERVAL_MS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -41,7 +40,7 @@ class PodcastPlaybackProgress(
             lastSaved = null
         }
         val previous = current
-        current = song?.takeIf { it.isPodcast }?.let { Checkpoint(it, positionMs.coerceAtLeast(0L), durationMs) }
+        current = song?.takeIf { it.keepsPlaybackPosition(durationMs) }?.let { Checkpoint(it, positionMs.coerceAtLeast(0L), durationMs) }
         if (current != null &&
             (current!!.position > 0L || (previous?.position ?: 0L) > 0L) &&
             (!playing || !wasPlaying || lastWrite.elapsedNow().inWholeMilliseconds >= PLAYBACK_CHECKPOINT_INTERVAL_MS)

@@ -54,6 +54,7 @@ import com.metrolist.shared.generated.resources.spotify_no_recording
 import com.metrolist.shared.generated.resources.spotify_search_toggle
 import com.metrolist.shared.generated.resources.spotify_sign_in
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.shuffledSongs
 import com.metrolist.shared.providersync.ProviderSync
 import com.metrolist.shared.providersync.SyncLink
 import com.metrolist.shared.providersync.SyncProvider
@@ -189,7 +190,7 @@ fun SpotifyIntegrationContent(
         val generation = spotifyAccount.generation
         val songs = GlobalYouTubeRepository.instance.resolveSpotifyTracks(items)
         if (generation != spotifyAccount.generation || Settings.shared.spotifySession.isBlank()) return
-        if (songs.isEmpty()) error = noRecording else onPlay(if (shuffle) songs.shuffled() else songs)
+        if (songs.isEmpty()) error = noRecording else onPlay(if (shuffle) songs.shuffledSongs() else songs)
     }
 
     // A synced copy is already matched, so it starts at once and plays the whole collection.
@@ -199,7 +200,7 @@ fun SpotifyIntegrationContent(
     ) = launchOperation {
         val local = linkOf(playlist)?.let { ProviderSync.localSongs(it) }.orEmpty()
         if (local.isNotEmpty()) {
-            onPlay(if (shuffle) local.shuffled() else local)
+            onPlay(if (shuffle) local.shuffledSongs() else local)
         } else {
             playTracks(spotifyAccount.libraryPage(playlist, 0).first, shuffle)
         }

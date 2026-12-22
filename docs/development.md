@@ -407,6 +407,12 @@ Android and desktop share the JVM cast sessions. Connecting and replacing media 
 
 Desktop song selection, skips, receiver EOF and Radio use one transition owner. A new selection cancels the pending job, and EOF waits while a selection resolves. Media replacement keeps the receiver connected and publishes the loaded queue occurrence. Failed resolution stops the old receiver before selecting the failed song. Disconnect cancels cast resolution and continues the selected occurrence locally. Starting Radio from the current cast song keeps its receiver position and playback intent. DLNA/Sonos completion uses the last PLAYING position and the measured poll interval when STOPPED resets RelTime. Explicit Stop requests do not advance the queue.
 
+### Long tracks and shuffle
+
+With **Resume long tracks** on, a track of 20 minutes or more continues where it was left, like a podcast episode. The position is kept once the song is in the database, and a track left within its last 30 seconds starts over. It is never marked as an episode.
+
+Shuffle keeps one artist from playing twice in a row whenever another artist is still waiting. Automatic recommendations stay after the shuffled songs.
+
 ### Spotify and SoundCloud sync
 
 **Keep synced** on a Spotify or SoundCloud playlist, or on liked songs, creates a local playlist that mirrors it. Sync is one-way and only reads from the provider. Edits to the copy are replaced on the next sync. **Stop syncing** keeps the copy, and deleting the copy ends the sync on its next run.

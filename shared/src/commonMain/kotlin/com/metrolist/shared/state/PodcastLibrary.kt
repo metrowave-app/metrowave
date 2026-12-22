@@ -33,7 +33,7 @@ object PodcastLibrary {
         requestedPositionMs: Long? = null,
         durationMs: Long = song.duration?.times(1000L) ?: 0L,
     ): Long {
-        if (requestedPositionMs != null || !song.isPodcast) return requestedPositionMs?.coerceAtLeast(0L) ?: 0L
+        if (requestedPositionMs != null || !song.keepsPlaybackPosition(durationMs)) return requestedPositionMs?.coerceAtLeast(0L) ?: 0L
         val stored = database.dao().getSongById(song.id)?.song
         return podcastResumePosition(
             song,
@@ -159,6 +159,11 @@ object PodcastLibrary {
         durationMs: Long = song.duration?.times(1000L) ?: 0L,
         updateMetadata: Boolean = true,
     ) {
+        // A long track is not an episode, so only its position is written, and only once the song is stored.
+        if (!song.isPodcast) {
+            database.dao().updatePlaybackPosition(song.id, positionMs)
+            return
+        }
         if (!updateMetadata && database.dao().updatePlaybackPosition(song.id, positionMs) > 0) return
         database.withDatabaseTransaction {
             val existing = database.dao().getSongById(song.id)?.song
