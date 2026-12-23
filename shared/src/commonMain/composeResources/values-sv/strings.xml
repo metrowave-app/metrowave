@@ -248,7 +248,7 @@
     <string name="open_github_profile">Öppna GitHub-profil</string>
     <string name="sponsor_developer">Stöd utvecklaren</string>
     <string name="credits_license_name">Licens</string>
-    <string name="credits_license_desc">Metrolist är licensierad under GPL-3.0-licensen.</string>
+    <string name="credits_license_desc">MetroWave är licensierad under GPL-3.0-licensen.</string>
     <string name="devmode_already_active" translatable="true">Utvecklarläget är redan aktiverat</string>
     <string name="discord_enable_rich_presence">Aktivera Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Lyssna på MetroWave</string>

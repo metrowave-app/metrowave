@@ -236,7 +236,7 @@
     <string name="open_github_profile">Buka profil GitHub</string>
     <string name="sponsor_developer">Sponsor pengembang</string>
     <string name="credits_license_name">Lisensi</string>
-    <string name="credits_license_desc">Metrolist dilisensi di bawah GPL-3.0</string>
+    <string name="credits_license_desc">MetroWave dilisensi di bawah GPL-3.0</string>
     <string name="devmode_already_active" translatable="true">Mode pengembang sudah aktif</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence</string>
     <string name="discord_login_description">Hubungkan akun Discord Anda</string>

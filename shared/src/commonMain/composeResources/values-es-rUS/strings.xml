@@ -258,7 +258,7 @@
     <string name="open_github_profile">Abrir perfil de GitHub</string>
     <string name="sponsor_developer">Patrocinar al desarrollador</string>
     <string name="credits_license_name">Licencia</string>
-    <string name="credits_license_desc">Metrolist se encuentra licenciado bajo la licencia GPL-3.0.</string>
+    <string name="credits_license_desc">MetroWave se encuentra licenciado bajo la licencia GPL-3.0.</string>
     <string name="devmode_already_active" translatable="true">El modo desarrollador ya está activado</string>
     <string name="discord_enable_rich_presence">Activar Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Escuchando MetroWave</string>

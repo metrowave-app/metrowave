@@ -765,7 +765,7 @@
     <!-- Translators: Label for credits license name in the About screen. -->
     <string name="credits_license_name">License</string>
     <!-- Translators: Supporting text beneath the credits license option in the About screen. -->
-    <string name="credits_license_desc">Metrolist is licensed under GPL-3.0</string>
+    <string name="credits_license_desc">MetroWave is licensed under GPL-3.0</string>
     <!-- Translators: Confirmation prompt for wanna play favorite song; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Message explaining yeah; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Label for credits collaborators section in the About screen. -->
@@ -3798,6 +3798,8 @@
     <string name="menu_show_album_in_library">Show album in library</string>
     <!-- Translators: Imperative action label for show in YouTube music in the desktop application menu. -->
     <string name="menu_show_in_youtube_music">Show in YouTube Music</string>
+    <!-- Translators: Desktop application menu action that opens the current SoundCloud track in the browser. -->
+    <string name="menu_show_in_soundcloud">Show in SoundCloud</string>
     <!-- Translators: Imperative action label for love song in the desktop application menu. -->
     <string name="menu_love_song">Add to liked songs</string>
     <!-- Translators: Imperative action label for unlove song in the desktop application menu. -->
@@ -4225,7 +4227,7 @@
     <string name="detail_remove_token">Remove token</string>
     <!-- Translators: Label for thumbnail URL in the desktop player. -->
     <!-- Translators: Label for dislike this song on YouTube music in the player menu. -->
-    <string name="dislike_this_song_on_youtube_music">Dislike this song on YouTube Music</string>
+    <string name="dislike_this_song_on_youtube_music">Dislike this song</string>
     <!-- Translators: Label for technical information in the desktop player. -->
     <string name="technical_information">Technical information</string>
 

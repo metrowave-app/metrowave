@@ -239,7 +239,7 @@
     <string name="open_github_profile">Buka profil GitHub</string>
     <string name="sponsor_developer">Taja pembangun</string>
     <string name="credits_license_name">Lesen</string>
-    <string name="credits_license_desc">Metrolist dilesenkan di bawah GPL-3.0</string>
+    <string name="credits_license_desc">MetroWave dilesenkan di bawah GPL-3.0</string>
     <string name="devmode_already_active" translatable="true">Mod pembangun sudah aktif</string>
     <string name="discord_enable_rich_presence">Aktifkan Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Dengar MetroWave</string>

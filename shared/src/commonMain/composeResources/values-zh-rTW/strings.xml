@@ -239,7 +239,7 @@
     <string name="open_github_profile">開啟GitHub個人資料</string>
     <string name="sponsor_developer">贊助開發者</string>
     <string name="credits_license_name">授權</string>
-    <string name="credits_license_desc">Metrolist 依據 GPL-3.0 授權</string>
+    <string name="credits_license_desc">MetroWave 依據 GPL-3.0 授權</string>
     <string name="devmode_already_active" translatable="true">開發模式已啟用</string>
     <string name="discord_enable_rich_presence">啟用 Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">用 MetroWave 收聽</string>

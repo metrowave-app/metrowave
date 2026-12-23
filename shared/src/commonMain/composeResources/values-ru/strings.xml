@@ -268,7 +268,7 @@
     <string name="open_github_profile">Открыть GitHub</string>
     <string name="sponsor_developer">Спонсировать разработчика</string>
     <string name="credits_license_name">Лицензия</string>
-    <string name="credits_license_desc">Metrolist распространяется под лицензией GPL-3.0</string>
+    <string name="credits_license_desc">MetroWave распространяется под лицензией GPL-3.0</string>
     <string name="devmode_already_active" translatable="true">Режим разработчика уже активен</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Слушает в MetroWave</string>

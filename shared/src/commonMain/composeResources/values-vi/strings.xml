@@ -642,7 +642,7 @@
     <string name="open_github_profile">Mở trang GitHub</string>
     <string name="sponsor_developer">Tài trợ cho lập trình viên</string>
     <string name="credits_license_name">Giấy phép</string>
-    <string name="credits_license_desc">Metrolist được cấp phép theo GPL-3.0</string>
+    <string name="credits_license_desc">MetroWave được cấp phép theo GPL-3.0</string>
     <string name="credits_collaborators_section">Cộng tác viên</string>
     <string name="credits_leads_section">Trưởng nhóm</string>
     <string name="credits_creator_section">Người tạo</string>

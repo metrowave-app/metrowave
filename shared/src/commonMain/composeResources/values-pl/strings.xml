@@ -268,7 +268,7 @@
     <string name="open_github_profile">GitHub</string>
     <string name="sponsor_developer">Wesprzyj</string>
     <string name="credits_license_name">Licencja</string>
-    <string name="credits_license_desc">Aplikacja Metrolist jest dostępna na licencji GPL-3.0</string>
+    <string name="credits_license_desc">Aplikacja MetroWave jest dostępna na licencji GPL-3.0</string>
     <string name="devmode_already_active" translatable="true">Tryb programisty jest już aktywny</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Słucha MetroWave</string>
@@ -2228,7 +2228,7 @@
     <string name="credits_multiplatform_developer">Programista wieloplatformowy</string>
     <string name="credits_collaborators_section">Współtwórcy</string>
     <string name="credits_leads_section">Kierownictwo projektu</string>
-    <string name="credits_creator_section">Twórca Metrolist</string>
+    <string name="credits_creator_section">Twórca MetroWave</string>
     <string name="advanced">Zaawansowane</string>
     <string name="integration_on">Wł.</string>
     <string name="integration_off">Wył.</string>

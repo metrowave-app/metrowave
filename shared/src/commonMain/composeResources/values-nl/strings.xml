@@ -252,7 +252,7 @@
     <string name="open_github_profile">Open GitHub profiel</string>
     <string name="sponsor_developer">Sponsor ontwikkelaar</string>
     <string name="credits_license_name">Licentie</string>
-    <string name="credits_license_desc">Metrolist valt onder de GPL-3.0-licentie.</string>
+    <string name="credits_license_desc">MetroWave valt onder de GPL-3.0-licentie.</string>
     <string name="devmode_already_active" translatable="true">Devmode is al actief</string>
     <string name="discord_enable_rich_presence">Zet Discord Rich Presence aan</string>
     <string name="discord_listen_to_metrolist">Luister naar MetroWave</string>

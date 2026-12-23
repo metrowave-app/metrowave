@@ -243,7 +243,7 @@
     <string name="open_website">Buksan ang website</string>
     <string name="open_github_profile">Buksan ang GitHub profile</string>
     <string name="credits_license_name">Lisensya</string>
-    <string name="credits_license_desc">Lisensyado ang Metrolist sa ilalim ng GPL-3.0</string>
+    <string name="credits_license_desc">Lisensyado ang MetroWave sa ilalim ng GPL-3.0</string>
     <string name="devmode_already_active" translatable="true">Devmode ay aktibo na</string>
     <string name="discord_enable_rich_presence">I-enable ang Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Makinig sa MetroWave</string>

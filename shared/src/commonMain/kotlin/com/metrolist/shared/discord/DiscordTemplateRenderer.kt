@@ -1,5 +1,7 @@
 package com.metrolist.shared.discord
 
+import com.metrolist.shared.utils.ShareUrls
+
 object DiscordTemplateRenderer {
     fun render(
         template: String,
@@ -11,9 +13,9 @@ object DiscordTemplateRenderer {
         albumId: String = "",
         unknownAlbum: String = "",
     ): String {
-        val artistUrl = if (artistId.isNotEmpty()) "https://music.youtube.com/channel/$artistId" else ""
-        val songUrl = if (songId.isNotEmpty()) "${DiscordDefaults.YOUTUBE_WATCH_URL}$songId" else ""
-        val albumUrl = if (albumId.isNotEmpty()) "https://music.youtube.com/playlist?list=$albumId" else songUrl
+        val artistUrl = if (artistId.isNotEmpty()) ShareUrls.artist(artistId) else ""
+        val songUrl = if (songId.isNotEmpty()) ShareUrls.song(songId) else ""
+        val albumUrl = if (albumId.isNotEmpty()) ShareUrls.playlist(albumId) else songUrl
         return template
             .replace("{song.name}", title)
             .replace("{song_name}", title)

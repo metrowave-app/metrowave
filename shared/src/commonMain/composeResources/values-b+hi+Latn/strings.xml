@@ -252,7 +252,7 @@
     <string name="open_github_profile">Github ki profile khole</string>
     <string name="sponsor_developer">Developer ki madad kare</string>
     <string name="credits_license_name">License</string>
-    <string name="credits_license_desc">Metrolist GPL-3.0 license ke antargat aata hai.</string>
+    <string name="credits_license_desc">MetroWave GPL-3.0 license ke antargat aata hai.</string>
     <string name="devmode_already_active" translatable="true">Devmode pehle se hi chaalu hai</string>
     <string name="discord_enable_rich_presence">Discord par dikhaye ki kya sun rahe hai</string>
     <string name="discord_listen_to_metrolist">MetroWave me sune</string>

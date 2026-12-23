@@ -267,7 +267,7 @@
     <string name="open_github_profile">Odpri GitHub profil</string>
     <string name="sponsor_developer">Sponzoriraj razvijalca</string>
     <string name="credits_license_name">Licenca</string>
-    <string name="credits_license_desc">Metrolist je licenciran pod licenco GPL-3.0.</string>
+    <string name="credits_license_desc">MetroWave je licenciran pod licenco GPL-3.0.</string>
     <string name="devmode_already_active" translatable="true">Način za razvijalce je že aktiven</string>
     <string name="discord_enable_rich_presence">Omogoči Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Poslušajte MetroWave</string>

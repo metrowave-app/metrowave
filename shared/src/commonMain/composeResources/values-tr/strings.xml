@@ -256,7 +256,7 @@
     <string name="open_github_profile">GitHub profilini aç</string>
     <string name="sponsor_developer">Geliştiriciye destek ol</string>
     <string name="credits_license_name">Lisans</string>
-    <string name="credits_license_desc">Metrolist, GPL-3.0 ile lisanslanmıştır</string>
+    <string name="credits_license_desc">MetroWave, GPL-3.0 ile lisanslanmıştır</string>
     <string name="devmode_already_active">Geliştirici modu zaten etkin</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence’ı etkinleştir</string>
     <string name="discord_listen_to_metrolist">MetroWave dinliyor</string>

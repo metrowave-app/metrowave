@@ -37,6 +37,7 @@ import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.desktop.utils.MacMenuBarTemplateHelper
 import com.metrolist.desktop.utils.ThemeUtils
+import com.metrolist.shared.api.soundCloudUrl
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.home
@@ -92,6 +93,7 @@ import com.metrolist.shared.generated.resources.menu_set_volume_minimum
 import com.metrolist.shared.generated.resources.menu_share
 import com.metrolist.shared.generated.resources.menu_show_album_in_library
 import com.metrolist.shared.generated.resources.menu_show_artist_in_library
+import com.metrolist.shared.generated.resources.menu_show_in_soundcloud
 import com.metrolist.shared.generated.resources.menu_show_in_youtube_music
 import com.metrolist.shared.generated.resources.menu_show_lyrics
 import com.metrolist.shared.generated.resources.menu_show_playing_next
@@ -377,7 +379,14 @@ fun FrameWindowScope.DesktopMenuBar(
                 enabled = currentTrack?.album?.id != null,
             )
             Item(
-                text = stringResource(Res.string.menu_show_in_youtube_music),
+                text =
+                    stringResource(
+                        if (currentTrack?.id?.let { soundCloudUrl(it) } != null) {
+                            Res.string.menu_show_in_soundcloud
+                        } else {
+                            Res.string.menu_show_in_youtube_music
+                        },
+                    ),
                 icon = menuIcon(musicNotePainter),
                 onClick = {
                     currentTrack?.let {
