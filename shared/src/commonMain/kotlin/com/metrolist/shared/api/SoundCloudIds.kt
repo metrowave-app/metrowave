@@ -32,6 +32,9 @@ internal fun soundCloudId(
     url: String,
 ): String? = soundCloudPermalink(url)?.let { kind.prefix + Base64.UrlSafe.encode(it.encodeToByteArray()).trimEnd('=') }
 
+/** Public entry point for code outside this module (the desktop app's menu bar). */
+fun soundCloudUrl(id: String): String? = soundCloudUrl(id, null)
+
 internal fun soundCloudUrl(
     id: String,
     expectedKind: SoundCloudKind? = null,
