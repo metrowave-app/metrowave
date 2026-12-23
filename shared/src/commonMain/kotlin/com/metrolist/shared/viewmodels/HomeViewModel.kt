@@ -15,8 +15,10 @@ import com.metrolist.shared.db.entities.withoutHistoryArtistPlaceholder
 import com.metrolist.shared.db.refreshSpeedDialArtwork
 import com.metrolist.shared.deviceconnect.DeviceCrypto
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.forgotten_favorites
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.playlists
+import com.metrolist.shared.generated.resources.this_time_last_year
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
@@ -91,6 +93,7 @@ import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.getString
 import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 import kotlin.time.TimeSource
 
 private const val HOME_CHIP_FRESHNESS_MS = 120_000L
@@ -99,6 +102,9 @@ private const val HOME_LOG_TAG = "HomeViewModel"
 
 private const val HOME_SNAPSHOT_SECTIONS = 8
 private const val HOME_SNAPSHOT_ITEMS = 24
+
+private const val YEAR_AGO_MS = 365L * 24 * 60 * 60 * 1000
+private const val YEAR_AGO_SPREAD_MS = 15L * 24 * 60 * 60 * 1000
 
 internal fun HomeViewModel.HomeUiState.startupSnapshot(): HomeViewModel.HomeUiState {
     fun List<HomeSection>.bounded() = take(HOME_SNAPSHOT_SECTIONS).map { it.copy(items = it.items.take(HOME_SNAPSHOT_ITEMS)) }
@@ -327,13 +333,28 @@ class HomeViewModel(
             }
         }
 
+    // Shelves drawn from local listening history, which the account feed does not offer.
+    private val historyShelves =
+        Clock.System.now().toEpochMilliseconds().let { now ->
+            combine(
+                database.dao().mostPlayedSongs(
+                    fromTimeStamp = now - YEAR_AGO_MS - YEAR_AGO_SPREAD_MS,
+                    limit = 20,
+                    toTimeStamp = now - YEAR_AGO_MS + YEAR_AGO_SPREAD_MS,
+                ),
+                database.dao().forgottenFavorites(),
+                ::Pair,
+            )
+        }
+
     private val personalHomeState =
         combine(
             catalog,
             database.dao().recentlyPlayedSongs(100),
             SongLikeState.likedSongsFlow,
             integrationHomeSections,
-        ) { source, recent, likes, providerSections ->
+            historyShelves,
+        ) { source, recent, likes, providerSections, (yearAgo, forgotten) ->
             val accountShelves = providerSections.second.takeIf { providerSections.first == source }.orEmpty()
             val spotifySongIds = accountShelves.flatMap(HomeSection::items).filterIsInstance<SongItem>().mapTo(mutableSetOf(), SongItem::id)
             val recentSongs = recent.map { it.toSongItem() }.filter { belongsToCatalog(it, source, spotifySongIds) }.take(20)
@@ -348,7 +369,14 @@ class HomeViewModel(
                         localLikes.takeIf { it.isNotEmpty() }?.let {
                             HomeSection(getString(Res.string.liked_songs), it, isPersonal = true)
                         },
-                    )
+                    ) +
+                    listOf(
+                        Res.string.forgotten_favorites to forgotten,
+                        Res.string.this_time_last_year to yearAgo,
+                    ).mapNotNull { (title, history) ->
+                        val songs = history.map { it.toSongItem() }.filter { belongsToCatalog(it, source, spotifySongIds) }.take(20)
+                        songs.takeIf { it.isNotEmpty() }?.let { HomeSection(getString(title), it, isPersonal = true) }
+                    }
             PersonalHomeState(source, recentSongs, shelves, spotifySongIds)
         }
 

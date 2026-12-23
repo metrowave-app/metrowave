@@ -5654,4 +5654,5 @@
     <string name="soundcloud_hero_description">Bring your SoundCloud likes and playlists into MetroWave and keep them synced.</string>
     <string name="resume_long_tracks">Resume long tracks</string>
     <string name="resume_long_tracks_desc">Continue mixes and other tracks over 20 minutes where you left them</string>
+    <string name="this_time_last_year">This time last year</string>
 </resources>
