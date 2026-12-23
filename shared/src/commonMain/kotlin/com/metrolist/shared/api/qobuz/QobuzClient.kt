@@ -8,20 +8,20 @@ package com.metrolist.shared.api.qobuz
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isPodcast
-import com.metrolist.shared.network.readTextLimited
 import com.metrolist.shared.network.createHttpClient
+import com.metrolist.shared.network.readTextLimited
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.systemCountryCode
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.HttpClient
+import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
-import io.ktor.utils.io.readAvailable
-import io.ktor.client.request.header
 import io.ktor.http.URLBuilder
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
+import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -36,13 +36,19 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-internal enum class QobuzBackend(val base: String) {
+internal enum class QobuzBackend(
+    val base: String,
+) {
     MONOKENNY("https://qobuz.kennyy.com.br"),
     JUMO("https://jumo-dl.pages.dev"),
     SQUID("https://qobuz.squid.wtf"),
 }
 
-internal data class QobuzOptions(val backend: QobuzBackend, val quality: Int, val country: String) {
+internal data class QobuzOptions(
+    val backend: QobuzBackend,
+    val quality: Int,
+    val country: String,
+) {
     companion object {
         fun current(): QobuzOptions? {
             val settings = Settings.shared
@@ -67,7 +73,11 @@ internal class QobuzClient(
     private val cooldowns = mutableMapOf<QobuzBackend, Long>()
     private val matches = linkedMapOf<Pair<String, SongItem>, String>()
 
-    suspend fun resolve(song: SongItem, options: QobuzOptions, excluded: Set<String>): PlaybackResource? {
+    suspend fun resolve(
+        song: SongItem,
+        options: QobuzOptions,
+        excluded: Set<String>,
+    ): PlaybackResource? {
         if (song.isLocal || song.isUploaded || song.isLive || song.isPodcast || song.title.isBlank() || song.artists.isEmpty()) return null
         if (options.quality !in listOf(6, 27) || !Regex("[A-Z]{2}").matches(options.country)) return null
         val order = listOf(options.backend) + QobuzBackend.entries.filter { it != options.backend }
@@ -76,30 +86,40 @@ internal class QobuzClient(
                 if (backend.profile in excluded) continue
                 if (backend == QobuzBackend.JUMO && options.country !in setOf("FR", "NL", "NZ", "JP")) continue
                 if (mutex.withLock { (cooldowns[backend] ?: 0L) > nowMs() }) continue
-                val resource = try {
-                    withTimeoutOrNull(2_400L) { resolveBackend(song, options, backend) }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    YtLogger.d("Qobuz", "Resolver failed backend=${backend.name}")
-                    null
-                }
+                val resource =
+                    try {
+                        withTimeoutOrNull(2_400L) { resolveBackend(song, options, backend) }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        YtLogger.d("Qobuz", "Resolver failed backend=${backend.name}")
+                        null
+                    }
                 if (resource != null) return@withTimeoutOrNull resource
             }
             null
         }
     }
 
-    private suspend fun request(backend: QobuzBackend, path: String, params: Map<String, String>, country: String): JsonObject {
-        val url = URLBuilder(backend.base + path).apply {
-            params.forEach { (key, value) -> parameters.append(key, value) }
-        }.build()
-        val response = http.prepareGet(url) {
-            header("Accept", "application/json")
-            header("Origin", backend.base)
-            header("Referer", "${backend.base}/")
-            if (backend == QobuzBackend.SQUID) header("Token-Country", country)
-        }.readTextLimited(2_097_152)
+    private suspend fun request(
+        backend: QobuzBackend,
+        path: String,
+        params: Map<String, String>,
+        country: String,
+    ): JsonObject {
+        val url =
+            URLBuilder(backend.base + path)
+                .apply {
+                    params.forEach { (key, value) -> parameters.append(key, value) }
+                }.build()
+        val response =
+            http
+                .prepareGet(url) {
+                    header("Accept", "application/json")
+                    header("Origin", backend.base)
+                    header("Referer", "${backend.base}/")
+                    if (backend == QobuzBackend.SQUID) header("Token-Country", country)
+                }.readTextLimited(2_097_152)
         if (response.status.value in listOf(403, 429)) {
             mutex.withLock { cooldowns[backend] = nowMs() + 300_000L }
         }
@@ -112,40 +132,69 @@ internal class QobuzClient(
         return root
     }
 
-    private suspend fun resolveBackend(song: SongItem, options: QobuzOptions, backend: QobuzBackend): PlaybackResource? {
+    private suspend fun resolveBackend(
+        song: SongItem,
+        options: QobuzOptions,
+        backend: QobuzBackend,
+    ): PlaybackResource? {
         // Jumo has no reliable search endpoint; Meld searches another backend for it.
         val searchBackend = if (backend == QobuzBackend.JUMO) QobuzBackend.MONOKENNY else backend
         val cacheKey = options.country to song
         val cached = mutex.withLock { matches[cacheKey] }
-        val track = cached ?: run {
-            val root = request(searchBackend, "/api/get-music", mapOf("q" to "${song.title} ${song.artists.first().name}", "offset" to "0"), options.country)
-            val rows = ((root["data"] as? JsonObject)?.get("tracks") as? JsonObject)?.get("items") as? JsonArray
-            rows.orEmpty().filterIsInstance<JsonObject>().firstOrNull { sameRecording(song, it) }?.text("id") ?: return null
-        }
+        val track =
+            cached ?: run {
+                val root =
+                    request(
+                        searchBackend,
+                        "/api/get-music",
+                        mapOf("q" to "${song.title} ${song.artists.first().name}", "offset" to "0"),
+                        options.country,
+                    )
+                val rows = ((root["data"] as? JsonObject)?.get("tracks") as? JsonObject)?.get("items") as? JsonArray
+                rows
+                    .orEmpty()
+                    .filterIsInstance<JsonObject>()
+                    .firstOrNull { sameRecording(song, it) }
+                    ?.text("id") ?: return null
+            }
         val qualities = if (options.quality == 27) listOf(27, 7, 6) else listOf(6)
         for (quality in qualities) {
-            val jumo = backend == QobuzBackend.JUMO
-            val params = if (jumo) {
-                mapOf("track_id" to track, "format_id" to quality.toString(), "region" to options.country)
-            } else {
-                mapOf("track_id" to track, "quality" to quality.toString())
-            }
-            val root = request(backend, if (jumo) "/fetch" else "/api/download-music", params, options.country)
-            val data = if (jumo) root else root["data"] as? JsonObject ?: continue
-            val resource = streamResource(song, backend, root, data, nowMs()) ?: continue
-            val verifiedRate = verifyFlac(resource.url, song.duration) ?: continue
+            if (mutex.withLock { (cooldowns[backend] ?: 0L) > nowMs() }) break
+            val resource =
+                try {
+                    val jumo = backend == QobuzBackend.JUMO
+                    val params =
+                        if (jumo) {
+                            mapOf("track_id" to track, "format_id" to quality.toString(), "region" to options.country)
+                        } else {
+                            mapOf("track_id" to track, "quality" to quality.toString())
+                        }
+                    val root = request(backend, if (jumo) "/fetch" else "/api/download-music", params, options.country)
+                    val data = if (jumo) root else root["data"] as? JsonObject ?: continue
+                    val candidate = streamResource(song, backend, root, data, nowMs()) ?: continue
+                    val verifiedRate = verifyFlac(candidate.url, song.duration) ?: continue
+                    candidate.copy(sampleRate = verifiedRate)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    YtLogger.d("Qobuz", "Quality failed backend=${backend.name} quality=$quality")
+                    continue
+                }
             mutex.withLock {
                 matches.remove(cacheKey)
                 matches[cacheKey] = track
                 if (matches.size > 128) matches.remove(matches.keys.first())
             }
-            return resource.copy(sampleRate = verifiedRate)
+            return resource
         }
         if (cached != null) mutex.withLock { matches.remove(cacheKey) }
         return null
     }
 
-    private suspend fun verifyFlac(url: String, expectedDuration: Long?): Int? =
+    private suspend fun verifyFlac(
+        url: String,
+        expectedDuration: Long?,
+    ): Int? =
         http.prepareGet(url) { header("Range", "bytes=0-41") }.execute { response ->
             if (response.status.value !in listOf(200, 206)) return@execute null
             val channel = response.bodyAsChannel()
@@ -164,7 +213,10 @@ internal class QobuzClient(
         }
 
     internal companion object {
-        fun flacSampleRate(bytes: ByteArray, expectedDuration: Long?): Int? {
+        fun flacSampleRate(
+            bytes: ByteArray,
+            expectedDuration: Long?,
+        ): Int? {
             if (bytes.size < 42 || bytes.copyOfRange(0, 4).decodeToString() != "fLaC") return null
             if ((bytes[4].toInt() and 0x7f) != 0 || bytes[5] != 0.toByte() || bytes[6] != 0.toByte() || bytes[7] != 34.toByte()) return null
             var packed = 0L
@@ -176,7 +228,10 @@ internal class QobuzClient(
             return rate
         }
 
-        fun sameRecording(source: SongItem, row: JsonObject): Boolean {
+        fun sameRecording(
+            source: SongItem,
+            row: JsonObject,
+        ): Boolean {
             fun normalized(value: String) = value.lowercase().filter(Char::isLetterOrDigit)
             // Keep version descriptors: a remix/live/remaster must never silently replace the recording.
             val title = listOfNotNull(row.text("title"), row.text("version")).joinToString(" ")
@@ -188,19 +243,30 @@ internal class QobuzClient(
             return abs(originalDuration - duration) <= 5
         }
 
-        fun streamResource(source: SongItem, backend: QobuzBackend, root: JsonObject, data: JsonObject, now: Long): PlaybackResource? {
+        fun streamResource(
+            source: SongItem,
+            backend: QobuzBackend,
+            root: JsonObject,
+            data: JsonObject,
+            now: Long,
+        ): PlaybackResource? {
             if (root.preview() || data.preview()) return null
             val raw = data.text("directUrl") ?: data.text("url") ?: return null
-            val url = runCatching { Url(raw) }.getOrNull()?.takeIf {
-                it.protocol == URLProtocol.HTTPS && it.host.isNotBlank() && it.user == null && it.password == null
-            } ?: return null
+            val url =
+                runCatching { Url(raw) }.getOrNull()?.takeIf {
+                    it.protocol == URLProtocol.HTTPS && it.host.isNotBlank() && it.user == null && it.password == null
+                } ?: return null
             if (url.encodedPath.contains("preview", true) || url.encodedPath.endsWith(".mp3", true)) return null
             val mime = data.text("mime_type") ?: data.text("mimeType")
             if (mime != null && mime.substringBefore(';').lowercase() !in setOf("audio/flac", "audio/x-flac")) return null
-            val sampleRate = data.text("sampling_rate")?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }?.let {
-                (if (it < 1_000) it * 1_000 else it).takeIf { rate -> rate <= 384_000 }?.toInt()
-            }
-            val expiry = url.parameters["etsp"]?.toLongOrNull()?.takeIf { it > now / 1000 && it < Long.MAX_VALUE / 1000 }?.let { Instant.fromEpochMilliseconds(it * 1000) }
+            val sampleRate =
+                data.text("sampling_rate")?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }?.let {
+                    (if (it < 1_000) it * 1_000 else it).takeIf { rate -> rate <= 384_000 }?.toInt()
+                }
+            val expiry =
+                url.parameters["etsp"]?.toLongOrNull()?.takeIf { it > now / 1000 && it < Long.MAX_VALUE / 1000 }?.let {
+                    Instant.fromEpochMilliseconds(it * 1000)
+                }
             if (url.parameters["etsp"] != null && expiry == null) return null
             return PlaybackResource(
                 videoId = source.id,
