@@ -24,6 +24,7 @@ import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.shared.api.SoundCloudDownloadException
 import com.metrolist.shared.api.SoundCloudDownloadFailure
+import com.metrolist.shared.api.isSoundCloudTrackId
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.IncompleteAudioDownloadException
@@ -450,7 +451,15 @@ class SongDownloadManager(
         refresh: Boolean,
     ): PlaybackResource? {
         val resolver = GlobalYouTubeRepository.streamResolver ?: return null
-        val hints = song.toContentHints().forAudioDownload(preferSabr = refresh)
+        val hints =
+            song.toContentHints().forAudioDownload(preferSabr = refresh).let {
+                // SoundCloud mostly streams over HLS, which the download joins into one file.
+                if (isSoundCloudTrackId(song.id)) {
+                    it.withStreamCapabilities(allowHls = true, allowSabr = true, allowBoundedRange = true)
+                } else {
+                    it
+                }
+            }
         val quality = playbackAudioQuality()
         return resolver.resolveDownload(song.id, hints, quality, sourceSong = song, refresh = refresh)
     }

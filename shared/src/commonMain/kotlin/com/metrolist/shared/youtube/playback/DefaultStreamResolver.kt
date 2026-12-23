@@ -734,7 +734,13 @@ class DefaultStreamResolver(
                 return withMatchingRecording(
                     primary = {
                         if (key.download && isSoundCloudTrackId(videoId)) {
-                            SoundCloudAccount.download(videoId)
+                            try {
+                                SoundCloudAccount.download(videoId)
+                            } catch (error: SoundCloudDownloadException) {
+                                // Without an original file, save the stream that plays here. Callers allow HLS if they can join it.
+                                if (!hints.allowHls) throw error
+                                catalog.stream(videoId, audioQuality, true, refresh, excludedClients)
+                            }
                         } else {
                             catalog.stream(videoId, audioQuality, hints.allowHls, refresh, excludedClients)
                         }
@@ -745,7 +751,13 @@ class DefaultStreamResolver(
                     YtLogger.d(TAG, "SoundCloud track is restricted here, using a matching recording")
                     resolveUncached(
                         match.id,
-                        hints.copy(wantVideo = false, isUploaded = false),
+                        hints
+                            .copy(wantVideo = false, isUploaded = false)
+                            .withStreamCapabilities(
+                                allowHls = hints.allowHls && !key.download,
+                                allowSabr = hints.allowSabr,
+                                allowBoundedRange = hints.allowBoundedRange,
+                            ),
                         audioQuality,
                         match,
                         sessionFingerprint,

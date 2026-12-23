@@ -7,6 +7,7 @@ package com.metrolist.desktop.storage
 
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.shared.api.isSoundCloudTrackId
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.upsertHistorySong
 import com.metrolist.shared.db.withDatabaseTransaction
@@ -23,8 +24,11 @@ import com.metrolist.shared.network.sharedHttpTransportHandlesFailures
 import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.storage.DownloadedPlaylists
+import com.metrolist.shared.storage.downloadSoundCloudStream
+import com.metrolist.shared.storage.isSoundCloudStream
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -427,6 +431,7 @@ object DownloadManager {
     }
 
     private const val RANGE_CHUNK_BYTES = 1024L * 1024L
+    private const val MAX_SOUNDCLOUD_STREAM_BYTES = 2L * 1024 * 1024 * 1024
 
     private suspend fun downloadUrl(
         url: String,
@@ -669,7 +674,7 @@ object DownloadManager {
             song
                 .toContentHints()
                 .copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = false)
-                .withStreamCapabilities(allowHls = false, allowSabr = true, allowBoundedRange = true)
+                .withStreamCapabilities(allowHls = isSoundCloudTrackId(song.id), allowSabr = true, allowBoundedRange = true)
         return resolver.resolveDownload(song.id, hints, resolveAudioQuality(), sourceSong = song, refresh = refresh)
     }
 
@@ -761,6 +766,17 @@ object DownloadManager {
                                 downloadedAudioPath =
                                     if (SongCacheManager.copyCachedAudio(resource, cachedSource)) {
                                         cachedSource.absolutePath
+                                    } else if (resource.isSoundCloudStream) {
+                                        val source = fileInDownloadDir("${song.id}.source.${System.nanoTime()}.tmp")
+                                        source.outputStream().use { output ->
+                                            downloadSoundCloudStream(
+                                                GlobalYouTube.client,
+                                                resource,
+                                                MAX_SOUNDCLOUD_STREAM_BYTES,
+                                                onProgress,
+                                            ) { bytes, count -> output.write(bytes, 0, count) }
+                                        }
+                                        source.absolutePath
                                     } else if (resource.isSabr) {
                                         val source = fileInDownloadDir("${song.id}.source.${System.nanoTime()}.tmp")
                                         downloadSabrAudio(resource, source, onProgress = onProgress)

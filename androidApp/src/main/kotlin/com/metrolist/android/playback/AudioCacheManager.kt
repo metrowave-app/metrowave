@@ -42,7 +42,10 @@ import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.storage.audioCacheBudget
+import com.metrolist.shared.storage.downloadSoundCloudStream
+import com.metrolist.shared.storage.isSoundCloudStream
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.toCachedFormatEntity
 import com.metrolist.shared.youtube.playback.withCachedFormat
@@ -154,7 +157,7 @@ internal fun cacheableAudioResource(
 internal fun playbackCaptureDirectory(context: Context): File = File(context.cacheDir, "playback-tee")
 
 internal fun requireDownloadableAudioResource(resource: PlaybackResource) {
-    if (resource.isSabr) return
+    if (resource.isSabr || resource.isSoundCloudStream) return
     if (!resource.isDirectFile || !resource.url.startsWith("https://", ignoreCase = true)) {
         throw DownloadTransferException(IllegalArgumentException("Resolved audio is not a downloadable file"))
     }
@@ -983,6 +986,8 @@ class AudioCacheManager(
                         if (reuseCache) {
                             copyAudioTo(checkNotNull(existing).filePath, tempFile)
                             existing.mimeType
+                        } else if (kind == KIND_DOWNLOAD && resource.isSoundCloudStream) {
+                            downloadSoundCloudFile(resource, tempFile, control, onProgress, maxBytes)
                         } else if (sabrCapture?.copyTo(tempFile) == true) {
                             checkNotNull(resource.sabrBootstrap).mimeType.substringBefore(';')
                         } else if (DirectPlaybackCache.copyComplete(resource, tempFile)) {
@@ -1033,7 +1038,8 @@ class AudioCacheManager(
                 prepareStoredAudio(
                     tempFile,
                     mimeType,
-                    publicStorage = isShared(kind) || isCustom(kind),
+                    // Joined HLS segments cannot be seeked until they are remuxed, wherever the file is kept.
+                    publicStorage = isShared(kind) || isCustom(kind) || (resource.isSoundCloudStream && !resource.isDirectFile),
                     metadata =
                         AudioExportMetadata(
                             song.title,
@@ -1170,6 +1176,25 @@ class AudioCacheManager(
     }
 
     @SuppressLint("UsableSpace")
+    private suspend fun downloadSoundCloudFile(
+        resource: PlaybackResource,
+        tempFile: File,
+        control: AudioDownloadControl?,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+        maxBytes: Long,
+    ): String {
+        val spaceBudget = DownloadSpaceBudget(MIN_FREE_SPACE_BYTES) { tempFile.parentFile?.usableSpace ?: 0L }
+        return withAudioDownloadControl(control) {
+            tempFile.outputStream().use { output ->
+                downloadSoundCloudStream(GlobalYouTube.client, resource, maxBytes, onProgress) { bytes, count ->
+                    control?.awaitIfPaused()
+                    spaceBudget.beforeWrite(count)
+                    output.write(bytes, 0, count)
+                }.first
+            }
+        }
+    }
+
     private suspend fun downloadSingleStream(
         resource: PlaybackResource,
         tempFile: File,
