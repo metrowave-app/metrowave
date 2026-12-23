@@ -115,7 +115,7 @@ cd metrowave
 ./gradlew :androidApp:assembleDebug
 ```
 
-Requires the Android SDK and Eclipse Temurin 25. Release signing is described in the [release guide](docs/releasing.md).
+Requires the Android SDK and Eclipse Temurin 25. For signed release builds in GitHub Actions, set `KEYSTORE_PATH` (base64 keystore) or `KEYSTORE`, plus `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`.
 
 </details>
 
