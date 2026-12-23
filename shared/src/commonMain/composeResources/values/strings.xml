@@ -5657,4 +5657,6 @@
     <string name="resume_long_tracks">Resume long tracks</string>
     <string name="resume_long_tracks_desc">Continue mixes and other tracks over 20 minutes where you left them</string>
     <string name="this_time_last_year">This time last year</string>
+    <!-- Translators: Search results section with songs from YouTube Music shown below the SoundCloud results. -->
+    <string name="search_more_from_youtube_music">More from YouTube Music</string>
 </resources>

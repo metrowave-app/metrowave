@@ -62,6 +62,7 @@ import com.metrolist.shared.generated.resources.import_provider_spotify
 import com.metrolist.shared.generated.resources.import_source_youtube_music
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.playlists
+import com.metrolist.shared.generated.resources.search_more_from_youtube_music
 import com.metrolist.shared.generated.resources.songs
 import com.metrolist.shared.generated.resources.spotify_top_tracks
 import com.metrolist.shared.model.AlbumItem
@@ -135,6 +136,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -313,6 +315,8 @@ internal fun JsonObject.searchContinuationShelf(): SearchContinuationShelf? {
         continuation = continuation,
     )
 }
+
+private const val YOUTUBE_FALLBACK_TIMEOUT_MS = 4_000L
 
 class YouTubeRepository(
     private val innerTube: InnerTube,
@@ -1852,15 +1856,27 @@ class YouTubeRepository(
                 if (soundCloud == null || source == MusicSearchSource.YOUTUBE_MUSIC) {
                     searchOperations.getSearchSummary(query, recordSearchHistory)
                 } else {
-                    soundCloudOrNull {
-                        val items = BlockedContent.filterItems(soundCloud.search(query).items)
-                        SearchSummaryPage(
-                            listOf(
-                                SearchSummary(getString(Res.string.songs), items.filterIsInstance<SongItem>()),
-                                SearchSummary(getString(Res.string.artists), items.filterIsInstance<ArtistItem>()),
-                                SearchSummary(getString(Res.string.playlists), items.filterIsInstance<PlaylistItem>()),
-                            ).filter { it.items.isNotEmpty() },
-                        )
+                    coroutineScope {
+                        val youtube = async { youtubeFallbackSongs(query) }
+                        val page =
+                            soundCloudOrNull {
+                                val items = BlockedContent.filterItems(soundCloud.search(query).items)
+                                val songs = items.filterIsInstance<SongItem>()
+                                SearchSummaryPage(
+                                    listOf(
+                                        SearchSummary(getString(Res.string.songs), songs),
+                                        SearchSummary(
+                                            getString(Res.string.search_more_from_youtube_music),
+                                            songsMissingFrom(youtube.await(), songs),
+                                        ),
+                                        SearchSummary(getString(Res.string.artists), items.filterIsInstance<ArtistItem>()),
+                                        SearchSummary(getString(Res.string.playlists), items.filterIsInstance<PlaylistItem>()),
+                                    ).filter { it.items.isNotEmpty() },
+                                )
+                            }
+                        // Nothing waits for YouTube Music when SoundCloud failed.
+                        youtube.cancel()
+                        page
                     }
                 }
             } else {
@@ -1878,6 +1894,22 @@ class YouTubeRepository(
             onlineSearchFailed = wasConnected,
         )
     }
+
+    /** YouTube Music songs shown below SoundCloud's, for music SoundCloud does not have. Never fails a search. */
+    private suspend fun youtubeFallbackSongs(query: String): List<SongItem> =
+        try {
+            withTimeoutOrNull(YOUTUBE_FALLBACK_TIMEOUT_MS) {
+                searchOperations.searchFiltered(query, SearchFilter.SONG, null, false)
+            }?.items
+                ?.filterIsInstance<SongItem>()
+                .orEmpty()
+                .let(BlockedContent::filterSongs)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            YtLogger.w(TAG, "YouTube Music fallback search failed type=${e::class.simpleName}")
+            emptyList()
+        }
 
     suspend fun getSearchSuggestions(
         query: String,
