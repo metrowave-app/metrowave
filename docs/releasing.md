@@ -63,3 +63,7 @@ The stable prepare job validates that entry and requires a nonempty `fastlane/me
 The 14.0.0 Android store notes are in `fastlane/metadata/android/en-US/changelogs/154.txt`. Keep each store note in plain text, at most 500 characters, and derive it from the corresponding release entry. The first KMP release links to the published tag's commit history because the standalone v13.7.0 tag is not in this repository's history.
 
 Android store metadata lives in `fastlane/metadata/android/`, with per-version notes under `changelogs/<versionCode>.txt`. The English listing describes KMP; translated listings come from the original app. Keep source provenance. Before store distribution, provide current phone screenshots and `featureGraphic.png` in the English metadata tree. This does not authorize Google Play publication.
+
+## Android signing in GitHub Actions
+
+Set `KEYSTORE_PATH` (base64 keystore) or `KEYSTORE`, plus `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`.
