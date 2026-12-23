@@ -1195,6 +1195,7 @@ class AudioCacheManager(
         }
     }
 
+    @SuppressLint("UsableSpace")
     private suspend fun downloadSingleStream(
         resource: PlaybackResource,
         tempFile: File,
