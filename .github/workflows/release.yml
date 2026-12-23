@@ -6,7 +6,7 @@ on:
       version:
         description: 'Release version (e.g. v1.0.0)'
         required: true
-        default: 'v0.2.2-beta'
+        default: 'v0.3.0-beta'
 
   push:
     tags:
@@ -39,41 +39,20 @@ jobs:
 
   ios:
     name: Build IPA
-    # Standard Intel runner has 14 GB RAM (ARM64 runner has 7 GB).
-    # Xcode still targets arm64 iPhone devices, not the host architecture.
-    runs-on: macos-26-intel
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Build iOS
-        run: |
-          chmod +x gradlew
-          sysctl hw.memsize
-          # Xcode invokes Gradle itself; configure its heap before archiving.
-          mkdir -p "$HOME/.gradle"
-          printf '%s\n' 'org.gradle.jvmargs=-Xmx9g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8' 'org.gradle.workers.max=1' 'org.gradle.parallel=false' 'kotlin.native.binary.enableReleaseBinaryCache=true' 'kotlin.internal.native.enableReleaseBinaryCache=true' > "$HOME/.gradle/gradle.properties"
-          bash scripts/build_ios.sh --ipa
-
-      - name: Prepare IPA
-        run: |
-          mkdir -p release
-          cp dist/Metrolist.ipa release/MetroWave.ipa
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ios
-          path: release/MetroWave.ipa
-          if-no-files-found: error
+    uses: ./.github/workflows/reusable-ios-build.yml
+    permissions:
+      contents: read
+    with:
+      run-verification: false
+      build-ipa: true
+      upload-artifact: true
+      artifact-name: ios
+    secrets:
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+      LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
 
   release:
     name: Publish GitHub Release
@@ -88,8 +67,10 @@ jobs:
           path: release
           merge-multiple: true
 
-      - name: Name the release APK
-        run: mv release/Metrolist.apk release/MetroWave.apk
+      - name: Name the release packages
+        run: |
+          mv release/Metrolist.apk release/MetroWave.apk
+          mv release/Metrolist.ipa release/MetroWave.ipa
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
