@@ -45,7 +45,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -131,10 +130,7 @@ fun SearchScreen(
     searchBarEndPadding: Dp = 0.dp,
     onAlbumPlay: ((AlbumItem) -> Unit)? = null,
     onRecentSongMenu: ((SongItem, () -> Unit) -> Unit)? = null,
-    onSearchFocusChange: (Boolean) -> Unit = {},
 ) {
-    // Leaving the screen must not leave the app thinking the search field is still focused.
-    DisposableEffect(Unit) { onDispose { onSearchFocusChange(false) } }
     val query = uiState.query
     val isQuerySubmitted = uiState.isQuerySubmitted
     val focusManager = LocalFocusManager.current
@@ -388,7 +384,6 @@ fun SearchBar(
                                 .tvFocusHighlight(scale = 1f)
                                 .onFocusChanged {
                                     isFocused = it.isFocused
-                                    onSearchFocusChange(it.isFocused)
                                     if (!it.isFocused) tvKeyboardRequested = false
                                 }.onInterceptKeyBeforeSoftKeyboard { event ->
                                     if (isTv && tvKeyboardRequested && event.key == Key.Back) {

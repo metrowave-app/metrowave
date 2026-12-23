@@ -178,7 +178,6 @@ fun SearchScreen(
     initialQuery: String? = null,
     onInitialQueryConsumed: () -> Unit = {},
     onSearchResultsVisible: (Boolean) -> Unit = {},
-    onSearchFocusChange: (Boolean) -> Unit = {},
     searchViewModel: SearchViewModel = koinViewModel(),
 ) {
     val voiceSearchPromptText = stringResource(Res.string.voice_search_prompt)
@@ -497,7 +496,6 @@ fun SearchScreen(
                         onQueryChange = searchViewModel.shared::onQueryChange,
                         onSearch = submitSearch,
                         onBack = returnToMainSearch,
-                        onSearchFocusChange = onSearchFocusChange,
                         onVideoItemClick = { item ->
                             dismissKeyboardAndFocus()
                             if (item is SongItem) {

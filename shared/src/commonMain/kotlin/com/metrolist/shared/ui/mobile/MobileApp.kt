@@ -406,7 +406,6 @@ fun MobileApp(
     val homeState by homeViewModel.uiState.collectAsState()
     LyricsTranslationSnackbar(snackbarHostState, playerViewModel.lyricsTranslationFailures)
     val searchState by searchViewModel.uiState.collectAsState()
-    var searchFieldFocused by remember { mutableStateOf(false) }
     val historyRemovalFailed = stringResource(Res.string.search_history_removal_failed)
     LaunchedEffect(searchState.historyMutationFailures) {
         if (searchState.historyMutationFailures > 0) snackbarHostState.showSnackbar(historyRemovalFailed)
@@ -883,9 +882,7 @@ fun MobileApp(
                     modifier = Modifier.consumeWindowInsets(PaddingValues(bottom = floatingContentInset)),
                     containerColor = MaterialTheme.colorScheme.surface,
                     topBar = {
-                        val searching =
-                            selectedTab == MobileRoute.Search && (searchFieldFocused || searchState.isQuerySubmitted)
-                        if (isTopLevelRoute && !searching) {
+                        if (isTopLevelRoute && selectedTab != MobileRoute.Search) {
                             TopAppBar(
                                 title = {
                                     when (selectedTab) {
@@ -1206,7 +1203,6 @@ fun MobileApp(
                                 LaunchedEffect(searchViewModel) { searchViewModel.refreshSearchHistory() }
                                 SearchScreen(
                                     focusRequester = searchFocusRequester,
-                                    onSearchFocusChange = { searchFieldFocused = it },
                                     itemContainer = { item, content ->
                                         if (item is SongItem) SongSwipeActions(item, onSwipeFeedback, content = content) else content()
                                     },

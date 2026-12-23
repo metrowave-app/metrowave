@@ -774,7 +774,6 @@ fun MetrolistApp(
         }
 
         var searchResultsVisible by rememberSaveable { mutableStateOf(false) }
-        var searchFieldFocused by remember { mutableStateOf(false) }
         val isAndroidTv = remember(context) { context.isAndroidTv() }
         val isAutomotive = remember(context) { context.isAndroidAutomotive() }
         val adaptiveFormFactor =
@@ -829,15 +828,10 @@ fun MetrolistApp(
         val immersiveContent = remember { mutableStateOf(false) }
         val shouldRenderMiniPlayer = shouldShowMiniPlayer && !shouldHideMiniPlayerForIme
 
-        val topLevelScreens =
-            remember(usesDirectionalNavigation) {
-                setOf(Screen.Home, Screen.Library, Screen.EasterEgg).let {
-                    if (usesDirectionalNavigation) it else it + Screen.Search
-                }
-            }
+        // Search has no top bar: its field is the header.
+        val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
         val shouldShowTopBar =
-            navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens &&
-                !(currentRoute == Screen.Search && (searchFieldFocused || searchResultsVisible))
+            navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens
 
         val useFloatingTopBar = Settings.shared.floatingTopBar && !hasDesktopCaption
         val topAppBarScrollBehavior = appBarScrollBehavior()
@@ -1716,14 +1710,7 @@ fun MetrolistApp(
                                             Box(
                                                 modifier =
                                                     Modifier
-                                                        .fillMaxSize()
-                                                        .then(
-                                                            if (currentRoute == Screen.Search && shouldShowTopBar) {
-                                                                Modifier.padding(top = scaffoldPadding.calculateTopPadding())
-                                                            } else {
-                                                                Modifier
-                                                            },
-                                                        ),
+                                                        .fillMaxSize(),
                                             ) {
                                                 Box(
                                                     modifier =
@@ -1777,7 +1764,6 @@ fun MetrolistApp(
                                                                 libraryScrollToTopEvents,
                                                                 libraryViewModel,
                                                                 onSearchResultsVisible = { searchResultsVisible = it },
-                                                                onSearchFocusChange = { searchFieldFocused = it },
                                                             )
                                                         }
                                                     CompositionLocalProvider(LocalHostDefaultProvider provides routeHostDefaults) {
@@ -2555,7 +2541,6 @@ fun getEntryProvider(
     libraryScrollToTopEvents: SharedFlow<Long>,
     libraryViewModel: LibraryViewModel,
     onSearchResultsVisible: (Boolean) -> Unit = {},
-    onSearchFocusChange: (Boolean) -> Unit = {},
 ): (NavKey) -> NavEntry<NavKey> =
     entryProvider<NavKey> {
         entry<Screen.Home>(metadata = navTabMetadata) {
@@ -2646,7 +2631,6 @@ fun getEntryProvider(
                 initialQuery = pendingSearchQuery(),
                 onInitialQueryConsumed = onSearchQueryConsumed,
                 onSearchResultsVisible = onSearchResultsVisible,
-                onSearchFocusChange = onSearchFocusChange,
             )
         }
 
