@@ -73,9 +73,7 @@ Add-ons are optional, manifest-based integrations that provide additional search
 | Android | `MetroWave.apk` | CI build verified |
 | iOS 14+ | `MetroWave.ipa` | Experimental — build validation pending |
 
-**[Browse releases](https://github.com/metrowave-app/metrowave/releases)** · [Development builds](https://github.com/metrowave-app/metrowave/actions)
-
-Android release builds use the configured signing key. Set `KEYSTORE_PATH` (base64 keystore) or `KEYSTORE`, plus `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` in GitHub Actions. Last.fm and Lyprio credentials are optional for Android builds. iOS builds are intended to be unsigned and require compatible signing or sideloading. The iOS 14 deployment target does not guarantee runtime compatibility until tested.
+**[Browse releases](https://github.com/metrowave-app/metrowave/releases)** 
 
 MetroWave is under active development. Pre-releases may contain incomplete features, bugs or platform-specific limitations.
 
