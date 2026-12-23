@@ -57,7 +57,10 @@ private fun JsonObject.number(key: String) = text(key)?.toLongOrNull()?.takeIf {
 
 private fun JsonObject.id(kind: SoundCloudKind) = text("permalink_url")?.let { soundCloudId(kind, it) }
 
-private fun JsonObject.duration() = number("duration")?.div(1000)
+// A preview reports its own length as the duration.
+private fun JsonObject.duration() = (number("full_duration") ?: number("duration"))?.div(1000)
+
+private fun JsonObject.restricted() = text("policy") in setOf("SNIP", "BLOCK")
 
 private fun JsonObject.playable() = text("streamable") == "true" && text("policy") in setOf("ALLOW", "MONETIZE")
 
@@ -76,7 +79,7 @@ private fun JsonObject.song(): SongItem? {
         artists = uploaders(),
         album = null,
         duration = duration(),
-        isUnavailable = !playable(),
+        isUnavailable = !playable() && !restricted(),
     )
 }
 
@@ -362,6 +365,8 @@ actual object SoundCloudCatalog {
     }
 
     actual suspend fun track(id: String): SongItem? = if (soundCloudUrl(id, SoundCloudKind.TRACK) == null) null else resolve(id).song()
+
+    actual suspend fun isRestricted(id: String): Boolean = soundCloudUrl(id, SoundCloudKind.TRACK) != null && resolve(id).restricted()
 
     actual suspend fun trackDetails(id: String): SongWatchInformation? {
         if (soundCloudUrl(id, SoundCloudKind.TRACK) == null) return null

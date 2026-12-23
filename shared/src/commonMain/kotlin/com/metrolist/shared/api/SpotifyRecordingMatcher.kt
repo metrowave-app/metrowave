@@ -97,3 +97,18 @@ internal object SpotifyRecordingMatcher {
         return (2.0 * intersection) / (bigramsA.size + bigramsB.size)
     }
 }
+
+/** SoundCloud often names the label as uploader and puts the artist in the title, so both readings are tried. */
+internal fun recordingQueries(song: SongItem): List<TrackItem> {
+    fun query(
+        title: String,
+        artists: List<String>,
+    ) = TrackItem(uri = "", name = title, artists = artists, durationMs = song.duration?.times(1000L))
+
+    val parts = song.title.split(" - ", limit = 2).map(String::trim)
+    val artists = song.artists.map { it.name }.filter(String::isNotBlank)
+    return buildList {
+        if (parts.size == 2 && parts.all(String::isNotBlank)) add(query(parts[1], listOf(parts[0])))
+        if (artists.isNotEmpty()) add(query(song.title, artists))
+    }
+}

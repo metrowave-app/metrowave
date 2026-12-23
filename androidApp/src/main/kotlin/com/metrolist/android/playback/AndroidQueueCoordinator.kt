@@ -1103,14 +1103,21 @@ internal class AndroidQueueCoordinator(
             if (nextContinuation != null && !seenContinuations.add(nextContinuation)) break
             val seedId = recommendationSeedSongId ?: player.currentSong.value?.id ?: return false
             val page =
-                withQueueLoading {
-                    withContext(Dispatchers.IO) {
-                        if (nextContinuation == null) {
-                            GlobalYouTubeRepository.instance.startRadioQueue(seedId)
-                        } else {
-                            GlobalYouTubeRepository.instance.continueRadioQueue(nextContinuation)
+                try {
+                    withQueueLoading {
+                        withContext(Dispatchers.IO) {
+                            if (nextContinuation == null) {
+                                GlobalYouTubeRepository.instance.startRadioQueue(seedId)
+                            } else {
+                                GlobalYouTubeRepository.instance.continueRadioQueue(nextContinuation)
+                            }
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w("Failed to extend the radio queue type=%s", e::class.simpleName)
+                    return false
                 }
             if (!isCurrent()) return false
             val appended =

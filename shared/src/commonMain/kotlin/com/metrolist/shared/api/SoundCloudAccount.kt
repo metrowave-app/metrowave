@@ -123,7 +123,7 @@ internal object SoundCloudAccount {
                 "/me/likes/tracks?linked_partitioning=true&limit=$limit"
             }
         val tracks = session.collection(path, maxPages = if (preview) 1 else MAX_PAGES).map { it.objectValue("track") ?: it }
-        val songs = tracks.mapNotNull { it.toSong() }.distinctBy(SongItem::id)
+        val songs = tracks.mapNotNull { it.toLibrarySong() }.distinctBy(SongItem::id)
         return PlaylistTracks(songs, tracks.size - songs.size, session.editableTracks(tracks))
     }
 
@@ -169,7 +169,7 @@ internal object SoundCloudAccount {
             } else {
                 session.collection("/playlists/$id/tracks?linked_partitioning=true&limit=100")
             }
-        val songs = tracks.mapNotNull { it.toSong() }
+        val songs = tracks.mapNotNull { it.toLibrarySong() }
         return PlaylistTracks(
             songs,
             (maxOf(playlist.trackCount ?: 0, tracks.size) - songs.size).coerceAtLeast(0),
@@ -467,7 +467,7 @@ private fun JsonObject.toPlaylist(): SoundCloudAccount.AccountPlaylist? {
     return SoundCloudAccount.AccountPlaylist(id, title, artwork, trackCount, item)
 }
 
-private fun JsonObject.toSong(): SongItem? {
+internal fun JsonObject.toLibrarySong(): SongItem? {
     if (text("sharing") == "private" || text("access") == "blocked" || text("streamable") == "false") return null
     val id = text("permalink_url")?.let { soundCloudId(SoundCloudKind.TRACK, it) } ?: return null
     val title = text("title")?.takeIf(String::isNotBlank) ?: return null
@@ -484,7 +484,8 @@ private fun JsonObject.toSong(): SongItem? {
                 },
             ),
         album = null,
-        duration = text("duration")?.toLongOrNull()?.div(1000),
+        // A preview reports its own length as the duration.
+        duration = (text("full_duration") ?: text("duration"))?.toLongOrNull()?.div(1000),
     )
 }
 

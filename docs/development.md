@@ -407,6 +407,14 @@ Android and desktop share the JVM cast sessions. Connecting and replacing media 
 
 Desktop song selection, skips, receiver EOF and Radio use one transition owner. A new selection cancels the pending job, and EOF waits while a selection resolves. Media replacement keeps the receiver connected and publishes the loaded queue occurrence. Failed resolution stops the old receiver before selecting the failed song. Disconnect cancels cast resolution and continues the selected occurrence locally. Starting Radio from the current cast song keeps its receiver position and playback intent. DLNA/Sonos completion uses the last PLAYING position and the measured poll interval when STOPPED resets RelTime. Explicit Stop requests do not advance the queue.
 
+### History shelves
+
+The SoundCloud Home adds **Forgotten favorites** and **This time last year** from the listening history on this device. The second covers the fifteen days either side of the date one year ago. Each shelf is left out when it has no songs.
+
+### Region-restricted SoundCloud tracks
+
+SoundCloud marks a track it will not play in full in the current region with the `SNIP` policy (a 30-second preview) or `BLOCK`. Lists show the full length from `full_duration`, not the preview's. Playing or downloading such a track resolves the same recording on YouTube Music, matched by title, artist and length, while the queue keeps the SoundCloud track. YouTube's own region rules still apply. Without a match the original error is shown. Tracks that SoundCloud plays normally never use this fallback, so an artist's choice to disable downloads still holds.
+
 ### Long tracks and shuffle
 
 With **Resume long tracks** on, a track of 20 minutes or more continues where it was left, like a podcast episode. The position is kept once the song is in the database, and a track left within its last 30 seconds starts over. It is never marked as an episode.

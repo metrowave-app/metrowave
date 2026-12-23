@@ -99,6 +99,7 @@ class DefaultStreamResolver(
     private val liveHttpClientFactory: () -> HttpClient = ::createHttpClient,
     resolveDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val soundCloud: SoundCloudCatalog? = null,
+    private val matchingRecording: suspend (SongItem) -> SongItem? = { null },
 ) : StreamResolver {
     private val resolverScope = CoroutineScope(SupervisorJob() + resolveDispatcher)
 
@@ -644,6 +645,15 @@ class DefaultStreamResolver(
                 error = wrapped,
             )
             flight.deferred.completeExceptionally(wrapped)
+        } catch (e: Throwable) {
+            // The resolver scope has no handler, so an escaping error would end the app and leave the callers waiting.
+            flight.deferred.completeExceptionally(
+                StreamResolveException(
+                    reason = StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+                    message = "Stream resolution failed.",
+                    cause = e,
+                ),
+            )
         } finally {
             withContext(NonCancellable) {
                 stateMutex.withLock {
@@ -720,8 +730,31 @@ class DefaultStreamResolver(
                     message = getString(Res.string.bitchord_addon_unavailable),
                 )
             }
-            if (key.download && isSoundCloudTrackId(videoId)) return SoundCloudAccount.download(videoId)
-            if (!isYouTubeVideoId(videoId)) return catalog.stream(videoId, audioQuality, hints.allowHls, refresh, excludedClients)
+            if (!isYouTubeVideoId(videoId)) {
+                return withMatchingRecording(
+                    primary = {
+                        if (key.download && isSoundCloudTrackId(videoId)) {
+                            SoundCloudAccount.download(videoId)
+                        } else {
+                            catalog.stream(videoId, audioQuality, hints.allowHls, refresh, excludedClients)
+                        }
+                    },
+                    isRestricted = { catalog.isRestricted(videoId) },
+                    findMatch = { (catalog.track(videoId) ?: sourceSong)?.let { matchingRecording(it) } },
+                ) { match ->
+                    YtLogger.d(TAG, "SoundCloud track is restricted here, using a matching recording")
+                    resolveUncached(
+                        match.id,
+                        hints.copy(wantVideo = false, isUploaded = false),
+                        audioQuality,
+                        match,
+                        sessionFingerprint,
+                        // Failures are reported against the queued track, so carry its rejected clients over.
+                        key.copy(videoId = match.id, addons = emptyList(), excludedProfiles = excludedClients),
+                        refresh,
+                    ).copy(videoId = videoId, playbackTracking = null, allowPlaybackTrackingFallback = false)
+                }
+            }
         }
         YtLogger.d(TAG, "resolve start hints=${hints.diagnosticSummary()} quality=$audioQuality")
         PlaybackEventLog.info(

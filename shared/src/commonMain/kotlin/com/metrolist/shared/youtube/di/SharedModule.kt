@@ -81,6 +81,7 @@ val sharedModule =
                 musicVideoResolver = get(),
                 localAudioSource = getOrNull<LocalAudioSource>(),
                 soundCloud = GlobalYouTube.soundCloudCatalog,
+                matchingRecording = { GlobalYouTube.repository.matchingRecording(it) },
             )
         }
 

@@ -112,6 +112,26 @@ class SoundCloudClientTest {
     }
 
     @Test
+    fun previewTracksKeepTheirFullLength() {
+        val previews = SoundCloudPreviewDurations(capacity = 2)
+
+        fun track(
+            name: String,
+            policy: String,
+        ) =
+            """{"track":{"permalink_url":"https://soundcloud.com/artist/$name","policy":"$policy","duration":30000,"full_duration":215000}}"""
+        previews.remember("not json \"SNIP\"")
+        previews.remember("""{"collection":[${track("one", "SNIP")},${track("full", "ALLOW")}]}""")
+
+        fun id(name: String) = requireNotNull(soundCloudId(SoundCloudKind.TRACK, "https://soundcloud.com/artist/$name"))
+        assertEquals(215L, previews[id("one")])
+        assertNull(previews[id("full")])
+        previews.remember("[${track("two", "SNIP")},${track("three", "SNIP")}]")
+        assertNull(previews[id("one")])
+        assertEquals(215L, previews[id("three")])
+    }
+
+    @Test
     fun positionSamplingFollowsPixelWidthAndSpeed() {
         assertEquals(250L, playbackPixelIntervalMs(180_000, 720, 1f))
         assertEquals(125L, playbackPixelIntervalMs(180_000, 720, 2f))

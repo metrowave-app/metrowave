@@ -1714,6 +1714,10 @@ class YouTubeRepository(
         return match
     }
 
+    /** Finds the same recording on YouTube Music for a SoundCloud track that cannot be played in this region. */
+    internal suspend fun matchingRecording(song: SongItem): SongItem? =
+        recordingQueries(song).firstNotNullOfOrNull { spotifyRecording(it) }?.takeUnless { BlockedContent.isBlocked(it) }
+
     suspend fun resolveSpotifyTracks(tracks: List<TrackItem>): List<SongItem> =
         coroutineScope {
             tracks

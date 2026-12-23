@@ -64,6 +64,9 @@ expect object SoundCloudCatalog {
 
     suspend fun track(id: String): SongItem?
 
+    /** Whether SoundCloud offers only a preview, or nothing, of this track in the current region. */
+    suspend fun isRestricted(id: String): Boolean
+
     suspend fun trackDetails(id: String): SongWatchInformation?
 
     suspend fun relatedTracks(id: String): List<SongItem>

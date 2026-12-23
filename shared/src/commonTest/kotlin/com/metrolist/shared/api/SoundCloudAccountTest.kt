@@ -57,4 +57,15 @@ class SoundCloudAccountTest {
         assertNull(soundCloudDownloadUrl("https://someone@cf-media.sndcdn.com/song"))
         assertNull(soundCloudDownloadUrl("http://cf-media.sndcdn.com/song"))
     }
+
+    @Test
+    fun libraryShowsTheFullLengthOfPreviewOnlyTracks() {
+        val song =
+            Json
+                .parseToJsonElement(
+                    """{"permalink_url":"https://soundcloud.com/artist/song","title":"Song","policy":"SNIP","duration":30000,"full_duration":215000}""",
+                ).jsonObject
+                .toLibrarySong()
+        assertEquals(215L, song?.duration)
+    }
 }

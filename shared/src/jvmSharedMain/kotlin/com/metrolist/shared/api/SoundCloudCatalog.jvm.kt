@@ -29,6 +29,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -98,11 +99,13 @@ private object SoundCloudDownloader : Downloader() {
         request.headers().forEach { (name, values) -> values.forEach { outgoing.addHeader(name, it) } }
         return client.newCall(outgoing.build()).execute().use { response ->
             if (response.code == 429) throw ReCaptchaException("SoundCloud rate limited the request", request.url())
+            val body = response.body.string()
+            soundCloudPreviews.remember(body)
             Response(
                 response.code,
                 response.message,
                 response.headers.toMultimap(),
-                response.body.string(),
+                body,
                 response.request.url.toString(),
             )
         }
@@ -466,9 +469,12 @@ actual object SoundCloudCatalog {
                 artists = uploader(user?.text("username"), user?.text("permalink_url"), avatar),
                 album = null,
                 duration = track.durationSeconds(),
-                isUnavailable = !track.canStream(),
+                isUnavailable = !track.canStream() && !track.isRestricted(),
             )
         }
+
+    actual suspend fun isRestricted(id: String): Boolean =
+        withContext(Dispatchers.IO) { soundCloudUrl(id, SoundCloudKind.TRACK) != null && trackPage(id).isRestricted() }
 
     actual suspend fun trackDetails(id: String): SongWatchInformation? =
         withContext(Dispatchers.IO) {
@@ -587,7 +593,49 @@ private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive
 
 private fun JsonObject.number(key: String): Long? = (this[key] as? JsonPrimitive)?.longOrNull?.takeIf { it >= 0 }
 
-private fun JsonObject.durationSeconds(): Long? = number("duration")?.takeIf { it > 0 }?.div(1000)
+// A preview reports its own length as the duration.
+private fun JsonObject.durationSeconds(): Long? = (number("full_duration") ?: number("duration"))?.takeIf { it > 0 }?.div(1000)
+
+private fun JsonObject.isRestricted(): Boolean = text("policy") == "SNIP" || text("policy") == "BLOCK"
+
+/** Full lengths of preview-only tracks, which NewPipe drops when it reads a track list. */
+internal class SoundCloudPreviewDurations(
+    private val capacity: Int = 2_000,
+) {
+    private val seconds = LinkedHashMap<String, Long>()
+
+    fun remember(body: String) {
+        if ("\"SNIP\"" !in body) return
+        val root = runCatching { Json.parseToJsonElement(body) }.getOrNull() ?: return
+        synchronized(seconds) { collect(root) }
+    }
+
+    operator fun get(id: String): Long? = synchronized(seconds) { seconds[id] }
+
+    private fun collect(element: JsonElement) {
+        when (element) {
+            is JsonArray -> {
+                element.forEach(::collect)
+            }
+
+            is JsonObject -> {
+                if (element.text("policy") == "SNIP") {
+                    val id = element.text("permalink_url")?.let { soundCloudId(SoundCloudKind.TRACK, it) }
+                    val duration = element.durationSeconds()
+                    if (id != null && duration != null) {
+                        seconds[id] = duration
+                        if (seconds.size > capacity) seconds.remove(seconds.keys.first())
+                    }
+                }
+                element.values.forEach(::collect)
+            }
+
+            else -> {}
+        }
+    }
+}
+
+private val soundCloudPreviews = SoundCloudPreviewDurations()
 
 internal fun JsonObject.canStream(): Boolean =
     (text("policy") == "ALLOW" || text("policy") == "MONETIZE") && (this["streamable"] as? JsonPrimitive)?.booleanOrNull == true
@@ -709,7 +757,7 @@ private fun StreamInfoItem.toSong(): SongItem? {
         thumbnails.artwork(),
         uploader(uploaderName, uploaderUrl, uploaderAvatars.artwork()),
         album = null,
-        duration = duration.takeIf { it > 0 },
+        duration = soundCloudPreviews[id] ?: duration.takeIf { it > 0 },
         isUnavailable = streamType == StreamType.NONE,
     )
 }
