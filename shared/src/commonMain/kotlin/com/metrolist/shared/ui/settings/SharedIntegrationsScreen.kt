@@ -75,6 +75,10 @@ import com.metrolist.shared.discord.DiscordUser
 import com.metrolist.shared.discord.discordPlaybackTimestamps
 import com.metrolist.shared.discord.discordSettingsVisible
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.generated.resources.brand_qobuz
+import com.metrolist.shared.generated.resources.experimental_integrations
+import com.metrolist.shared.generated.resources.qobuz_enabled
+import com.metrolist.shared.generated.resources.qobuz_summary
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.scrobble.ScrobbleProvider
@@ -732,6 +736,23 @@ private fun buildIntegrationsRegistry(
                 ),
         )
     }
+    val qobuz = stringResource(Res.string.brand_qobuz)
+    builder.page(
+        id = SettingsPageId.QOBUZ,
+        title = qobuz,
+        subtitle = stringResource(Res.string.qobuz_summary),
+        icon = MetrolistIcons.Outlined.MusicNote,
+        tone = SettingsTone.BLUE,
+    ) {
+        group("qobuz", "") {
+            mainSwitch(
+                id = "qobuzEnabled",
+                title = stringResource(Res.string.qobuz_enabled),
+                checked = settings.qobuzEnabled,
+                description = stringResource(Res.string.qobuz_summary),
+            ) { settings.qobuzEnabled = it }
+        }
+    }
     builder.rootGroup(
         stringResource(Res.string.general),
         *listOfNotNull(
@@ -745,6 +766,7 @@ private fun buildIntegrationsRegistry(
             SettingsPageId.LISTEN_TOGETHER.takeIf { host.listenTogetherManager != null || host.onOpenListenTogether != null },
         ).toTypedArray(),
     )
+    builder.rootGroup(stringResource(Res.string.experimental_integrations), SettingsPageId.QOBUZ)
     return builder.build()
 }
 

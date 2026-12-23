@@ -249,7 +249,7 @@ internal fun AccountMenuContent(
     val colorScheme = MaterialTheme.colorScheme
     var showLogoutDialog by remember { mutableStateOf(false) }
     val token = if (soundCloudAccount) Settings.shared.soundCloudSession else ""
-    var profile by remember(token) { mutableStateOf<SoundCloudAccount.Profile?>(null) }
+    var profile by remember(token) { mutableStateOf(SoundCloudAccount.cachedProfile(token)) }
     LaunchedEffect(token) {
         if (token.isNotBlank()) {
             profile =
@@ -258,7 +258,7 @@ internal fun AccountMenuContent(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    null
+                    profile
                 }
         }
     }

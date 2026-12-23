@@ -82,14 +82,16 @@ internal object SoundCloudAccount {
 
     fun disconnect() {
         Settings.shared.soundCloudSession = ""
+        Settings.shared.soundCloudProfile = ""
     }
 
     suspend fun connect(token: String) {
         check(tokenPattern.matches(token))
         val previous = Settings.shared.soundCloudSession
-        session(token)
+        val profile = session(token).profile
         currentCoroutineContext().ensureActive()
         check(previous == Settings.shared.soundCloudSession)
+        profile?.let { cacheProfile(token, it) }
         Settings.shared.soundCloudSession = token
     }
 
@@ -234,7 +236,22 @@ internal object SoundCloudAccount {
         val id: String,
     )
 
-    suspend fun profile(token: String): Profile? = session(token).profile
+    suspend fun profile(token: String): Profile? = session(token).profile?.also { cacheProfile(token, it) }
+
+    /** The profile last loaded for [token], available without a request. */
+    fun cachedProfile(token: String): Profile? {
+        val fields = Settings.shared.soundCloudProfile.split('\n')
+        if (token.isBlank() || fields.size != 4 || fields[0] != token.hashCode().toString()) return null
+        return Profile(fields[2].ifEmpty { null }, fields[3].ifEmpty { null }, fields[1])
+    }
+
+    private fun cacheProfile(
+        token: String,
+        profile: Profile,
+    ) {
+        val name = profile.username.orEmpty().replace('\n', ' ')
+        Settings.shared.soundCloudProfile = listOf(token.hashCode(), profile.id, name, profile.avatar.orEmpty()).joinToString("\n")
+    }
 
     private suspend fun session(token: String): Session {
         check(tokenPattern.matches(token))

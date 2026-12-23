@@ -28,6 +28,7 @@ import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.spotifyimport.spotifyAccount
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
@@ -87,7 +88,13 @@ object ProviderSync {
 
     /** The songs of the local copy of [link], empty if it has not been created or was deleted. */
     suspend fun localSongs(link: SyncLink): List<SongItem> =
-        if (link.localPlaylistId.isBlank()) {
+        if (link.liked) {
+            val liked = SongLikeState.likedSongs.associateBy(SongItem::id)
+            current(link)
+                .imported.values
+                .mapNotNull(liked::get)
+                .distinctBy(SongItem::id)
+        } else if (link.localPlaylistId.isBlank()) {
             emptyList()
         } else {
             database
@@ -299,6 +306,15 @@ object ProviderSync {
                 ).filter { it.type.equals("Track", ignoreCase = true) && !it.isLocal && it.name.isNotBlank() }
         requireNotEmptied(link, tracks.size)
 
+        if (link.liked) {
+            val unknown = tracks.filter { it.uri !in link.imported }.distinctBy { it.uri }
+            val matched = GlobalYouTubeRepository.instance.matchSpotifyTracks(unknown)
+            if (link.imported.isEmpty() && unknown.isNotEmpty() && matched.isEmpty()) throw SyncException(SyncFailure.NO_MATCHES)
+            return writeLikes(link, tracks.map { it.uri }, matched, tracks.size) {
+                generation == spotifyAccount.generation && Settings.shared.spotifySession.isNotBlank()
+            }
+        }
+
         // Reuse earlier matches: matching is slow, and a failed lookup must not drop a song that was already there.
         val dao = database.dao()
         val known = mutableMapOf<String, SongItem>()
@@ -339,6 +355,11 @@ object ProviderSync {
         val remoteCount = result.songs.size + result.unavailable
         requireNotEmptied(link, remoteCount)
         val songs = BlockedContent.filterSongs(result.songs)
+        if (link.liked) {
+            return writeLikes(link, songs.map(SongItem::id), songs.associateBy(SongItem::id), remoteCount) {
+                token == Settings.shared.soundCloudSession
+            }
+        }
         return write(link, songs, remoteCount) { token == Settings.shared.soundCloudSession }
     }
 
@@ -346,6 +367,12 @@ object ProviderSync {
         val link = current(requested)
         if (youtubeAccountKey() != link.account) throw SyncException(SyncFailure.ACCOUNT_CHANGED)
         val (_, songs, artwork) = youtubePlaylist(link.remoteId)
+        if (link.liked) {
+            val visible = BlockedContent.filterSongs(songs)
+            return writeLikes(link, visible.map(SongItem::id), visible.associateBy(SongItem::id), songs.size) {
+                youtubeAccountKey() == link.account
+            }
+        }
         return write(link.copy(artwork = link.artwork ?: artwork), BlockedContent.filterSongs(songs), songs.size) {
             youtubeAccountKey() == link.account
         }
@@ -436,6 +463,50 @@ object ProviderSync {
         remoteCount: Int,
     ) {
         if (remoteCount == 0 && link.trackCount > 0) throw SyncException(SyncFailure.REMOTE_EMPTY)
+    }
+
+    /**
+     * Adds the provider's liked songs to MetroWave's own liked songs. [keys] are all provider tracks, newest first,
+     * and [found] holds the songs of those that can be played. Nothing is ever removed from the liked songs.
+     */
+    private suspend fun writeLikes(
+        link: SyncLink,
+        keys: List<String>,
+        found: Map<String, SongItem>,
+        remoteCount: Int,
+        sameAccount: () -> Boolean,
+    ): SyncStatus? {
+        if (remoteCount > 0 && found.isEmpty() && link.imported.isEmpty()) throw SyncException(SyncFailure.NO_MATCHES)
+        if (!sameAccount()) throw SyncException(SyncFailure.ACCOUNT_CHANGED)
+        if (links.none { it.key == link.key }) return null
+
+        val fresh =
+            keys
+                .distinct()
+                .filter { it !in link.imported }
+                .mapNotNull { key -> found[key]?.let { key to it } }
+                .toMap()
+        val songs = BlockedContent.filterSongs(fresh.values.toList())
+        val before = SongLikeState.likedSongs.size
+        // The first import keeps the user's own likes on top. Later ones are new likes, so they go first.
+        if (link.imported.isEmpty()) SongLikeState.appendLikes(songs) else SongLikeState.addLikes(songs.asReversed())
+        val added = SongLikeState.likedSongs.size - before
+        val songIds = songs.mapTo(hashSetOf(), SongItem::id)
+        val imported = importedLikes(link.imported, keys, fresh.filterValues { it.id in songIds }.mapValues { it.value.id })
+        // Older versions mirrored liked songs into their own playlist. Its songs are in the liked songs now.
+        if (link.localPlaylistId.isNotBlank()) database.dao().deletePlaylistById(link.localPlaylistId)
+        editLinks {
+            it.updated(
+                link.copy(
+                    localPlaylistId = "",
+                    imported = imported,
+                    lastSyncedAt = Clock.System.now().toEpochMilliseconds(),
+                    trackCount = remoteCount,
+                    unavailable = (remoteCount - keys.count(imported::containsKey)).coerceAtLeast(0),
+                ),
+            )
+        }
+        return SyncStatus.Done(added, 0)
     }
 
     private suspend fun write(

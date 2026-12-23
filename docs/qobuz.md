@@ -1,7 +1,8 @@
 # Qobuz lossless (experimental)
 
-Enable Settings → Integrations → Spotify → Use Qobuz for lossless playback.
-Choose CD quality or Hi-Res, and a preferred resolver. The country comes from
+Enable Settings → Integrations → Experimental → Qobuz. There is no quality or
+resolver choice: the best quality is requested first (24-bit, then CD), and the
+resolver that answered last is asked first. The country comes from
 Content settings or the system locale. Jumo is skipped outside its supported
 regions rather than substituting another country.
 

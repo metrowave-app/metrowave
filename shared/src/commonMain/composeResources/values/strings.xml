@@ -5659,8 +5659,8 @@
     <string name="this_time_last_year">This time last year</string>
     <!-- Translators: Search results section with songs from YouTube Music shown below the SoundCloud results. -->
     <string name="search_more_from_youtube_music">More from YouTube Music</string>
-    <string name="qobuz_enabled">Use Qobuz for lossless playback (experimental)</string>
-    <string name="qobuz_summary">Try Qobuz FLAC before the usual playback source. Uses independent community resolvers and your content country setting; availability varies. Changes apply to the next track load. Downloads keep their usual source.</string>
-    <string name="qobuz_cd">CD quality</string>
-    <string name="qobuz_hires">Hi-Res lossless</string>
+    <string name="brand_qobuz" translatable="false">Qobuz</string>
+    <string name="experimental_integrations">Experimental</string>
+    <string name="qobuz_enabled">Use Qobuz</string>
+    <string name="qobuz_summary">Plays hi-res FLAC from Qobuz when the track is there. Uses community resolvers, so availability varies.</string>
 </resources>

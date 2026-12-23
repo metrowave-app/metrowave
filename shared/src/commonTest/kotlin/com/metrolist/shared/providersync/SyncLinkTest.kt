@@ -24,6 +24,13 @@ class SyncLinkTest {
     }
 
     @Test
+    fun importedLikesKeepWhatTheProviderDroppedSoUnlikedSongsStayUnliked() {
+        val imported = importedLikes(mapOf("a" to "1", "b" to "2"), listOf("c", "b"), mapOf("c" to "3"))
+
+        assertEquals(listOf("c" to "3", "b" to "2", "a" to "1"), imported.toList())
+    }
+
+    @Test
     fun removedLinksStayRemoved() {
         assertEquals(emptyList(), emptyList<SyncLink>().updated(link))
     }

@@ -12,8 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.constants.QobuzEnabledKey
-import com.metrolist.shared.constants.QobuzBackendKey
-import com.metrolist.shared.constants.QobuzQualityKey
 import com.metrolist.shared.constants.ActiveLyricsTextPositionKey
 import com.metrolist.shared.constants.AiSlopBlocklistCacheKey
 import com.metrolist.shared.constants.AiSlopBlocklistUpdatedAtKey
@@ -179,6 +177,7 @@ import com.metrolist.shared.constants.SleepTimerDefaultFinishCurrentSongKey
 import com.metrolist.shared.constants.SleepTimerDefaultMinutesKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.constants.SlimNavBarKey
+import com.metrolist.shared.constants.SoundCloudProfileKey
 import com.metrolist.shared.constants.SoundCloudSessionKey
 import com.metrolist.shared.constants.SpeedDialArtworkRefreshTimesKey
 import com.metrolist.shared.constants.SpeedDialSurprisePinnedKey
@@ -297,6 +296,9 @@ class Settings(
     var accountThumbnail by preference("")
     var spotifySession by preference("")
     var soundCloudSession by preference(SoundCloudSessionKey, "")
+
+    /** The last loaded SoundCloud name and picture, so the account shows before the network answers. */
+    var soundCloudProfile by preference(SoundCloudProfileKey, "")
     var spotifyHomeEnabled by preference(true)
     var spotifySearchEnabled by preference(false)
     var providerSyncLinks by preference("")
@@ -569,8 +571,6 @@ class Settings(
     var pauseSearchHistory by preference(false)
     var hideRecentSearches by preference(HideRecentSearchesKey, false)
     var qobuzEnabled by preference(QobuzEnabledKey, false)
-    var qobuzBackend by preference(QobuzBackendKey, "MONOKENNY")
-    var qobuzQuality by preference(QobuzQualityKey, 6)
 
     var bitChordAddons by preference(BitChordAddonsKey, "[]")
     var mobileMusicSearchSource by preference(MusicSearchSource.SOUNDCLOUD)

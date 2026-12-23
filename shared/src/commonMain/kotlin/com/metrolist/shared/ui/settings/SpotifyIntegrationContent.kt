@@ -221,7 +221,6 @@ fun SpotifyIntegrationContent(
     }
 
     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        QobuzSettingsContent()
         if (loginOpen) {
             loginContent(
                 busy,

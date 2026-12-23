@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 
 class QobuzClientTest {
     private val song = SongItem("sc-track-original", "Blue Moon", null, listOf(ArtistTiny(null, "Nova")), null, duration = 200)
-    private val options = QobuzOptions(QobuzBackend.MONOKENNY, 6, "PL")
+    private val options = QobuzOptions("PL")
     private val row = """{"id":"123","title":"Blue Moon","performer":{"name":"Nova"},"duration":201}"""
     private val search = """{"success":true,"data":{"tracks":{"items":[$row]}}}"""
     private val stream = """{"success":true,"data":{"url":"https://media.test/audio.flac","sampling_rate":44.1}}"""
@@ -56,8 +56,8 @@ class QobuzClientTest {
     fun streamValidationRejectsPreviewLossyAndUnsafeUrls() {
         val data = json(stream)["data"]!!.jsonObject
 
-        fun resolve(text: String) = QobuzClient.streamResource(song, options.backend, json("{}"), json(text), 100_000)
-        assertEquals("audio/flac", QobuzClient.streamResource(song, options.backend, json(stream), data, 100_000)?.mimeType)
+        fun resolve(text: String) = QobuzClient.streamResource(song, QobuzBackend.MONOKENNY, json("{}"), json(text), 100_000)
+        assertEquals("audio/flac", QobuzClient.streamResource(song, QobuzBackend.MONOKENNY, json(stream), data, 100_000)?.mimeType)
         assertNull(resolve("""{"url":"http://media.test/a.flac"}"""))
         assertNull(resolve("""{"url":"https://secret@media.test/a.flac"}"""))
         assertNull(resolve("""{"url":"https://media.test/a.mp3"}"""))
@@ -125,7 +125,6 @@ class QobuzClientTest {
                 val client = QobuzClient(http)
                 assertNull(client.resolve(song.copy(isLocal = true), options, emptySet()))
                 assertNull(client.resolve(song.copy(isUploaded = true), options, emptySet()))
-                assertNull(client.resolve(song, options.copy(quality = 5), emptySet()))
                 assertNull(client.resolve(song, options.copy(country = ""), emptySet()))
             } finally {
                 http.close()
@@ -170,7 +169,7 @@ class QobuzClientTest {
                         },
                     )
                 try {
-                    val result = QobuzClient(http).resolve(song, options.copy(quality = 27), emptySet())
+                    val result = QobuzClient(http).resolve(song, options, emptySet())
                     assertEquals(listOf("27", "7", "6"), qualities, failure)
                     assertEquals("qobuz-monokenny", result?.profileId, failure)
                     assertEquals(44_100, result?.sampleRate, failure)
@@ -205,7 +204,7 @@ class QobuzClientTest {
                     val client = QobuzClient(http)
                     val excluded = setOf("qobuz-jumo", "qobuz-squid")
                     repeat(2) {
-                        assertNull(client.resolve(song, options.copy(quality = 27), excluded))
+                        assertNull(client.resolve(song, options, excluded))
                     }
                     assertEquals(listOf("27"), qualities, failure)
                 } finally {
@@ -231,7 +230,7 @@ class QobuzClientTest {
                 )
             try {
                 assertFailsWith<CancellationException> {
-                    QobuzClient(http).resolve(song, options.copy(quality = 27), emptySet())
+                    QobuzClient(http).resolve(song, options, emptySet())
                 }
                 assertEquals(listOf("27"), qualities)
             } finally {

@@ -184,7 +184,7 @@ private fun SoundCloudLibrary(
     onOpenUrl: ((String) -> Unit)?,
 ) {
     val scope = rememberCoroutineScope()
-    var profile by remember { mutableStateOf<SoundCloudAccount.Profile?>(null) }
+    var profile by remember(token) { mutableStateOf(SoundCloudAccount.cachedProfile(token)) }
     var playlists by remember { mutableStateOf<List<SoundCloudAccount.AccountPlaylist>?>(null) }
     var likes by remember { mutableStateOf<SoundCloudAccount.PlaylistTracks?>(null) }
     var likedOpen by remember { mutableStateOf(false) }

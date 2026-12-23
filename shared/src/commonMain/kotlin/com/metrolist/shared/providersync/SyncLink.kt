@@ -52,6 +52,8 @@ data class SyncLink(
     val lastSyncedAt: Long = 0,
     val trackCount: Int = 0,
     val unavailable: Int = 0,
+    /** For liked songs: provider track to song, so a song unliked here is not liked again. */
+    val imported: Map<String, String> = emptyMap(),
 ) {
     val key: String get() = syncKey(provider, account, remoteId)
 }
@@ -74,6 +76,20 @@ internal object SyncLinkCodec {
 
 /** Replaces the link with the same key. A link that was removed meanwhile stays removed. */
 internal fun List<SyncLink>.updated(link: SyncLink): List<SyncLink> = map { if (it.key == link.key) link else it }
+
+/**
+ * What liked songs have been imported after this sync: [current] provider keys in provider order, then earlier ones.
+ * Earlier keys are kept so a song the provider briefly omits is not liked again.
+ */
+internal fun importedLikes(
+    previous: Map<String, String>,
+    current: List<String>,
+    added: Map<String, String>,
+): Map<String, String> =
+    buildMap {
+        for (key in current) (previous[key] ?: added[key])?.let { put(key, it) }
+        for ((key, songId) in previous) if (key !in this) put(key, songId)
+    }
 
 /** Counts added and removed entries, treating repeated songs as separate occurrences. */
 internal fun syncChanges(

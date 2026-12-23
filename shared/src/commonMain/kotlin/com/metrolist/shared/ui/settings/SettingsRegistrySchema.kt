@@ -68,6 +68,7 @@ enum class SettingsPageId {
     EQUALIZER,
     SOUNDCLOUD,
     YOUTUBE_MUSIC,
+    QOBUZ,
 }
 
 enum class SettingsChangeEffect {

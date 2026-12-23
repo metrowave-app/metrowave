@@ -45,18 +45,15 @@ internal enum class QobuzBackend(
 }
 
 internal data class QobuzOptions(
-    val backend: QobuzBackend,
-    val quality: Int,
     val country: String,
 ) {
     companion object {
         fun current(): QobuzOptions? {
             val settings = Settings.shared
             if (!settings.qobuzEnabled) return null
-            val backend = QobuzBackend.entries.firstOrNull { it.name == settings.qobuzBackend } ?: return null
             val country = settings.contentCountry.takeUnless { it == "SYSTEM" } ?: systemCountryCode()
             if (!Regex("[A-Za-z]{2}").matches(country)) return null
-            return QobuzOptions(backend, settings.qobuzQuality, country.uppercase()).takeIf { it.quality in listOf(6, 27) }
+            return QobuzOptions(country.uppercase())
         }
     }
 }
@@ -73,14 +70,17 @@ internal class QobuzClient(
     private val cooldowns = mutableMapOf<QobuzBackend, Long>()
     private val matches = linkedMapOf<Pair<String, SongItem>, String>()
 
+    /** The resolver that answered last is asked first. */
+    private var lastWorking: QobuzBackend? = null
+
     suspend fun resolve(
         song: SongItem,
         options: QobuzOptions,
         excluded: Set<String>,
     ): PlaybackResource? {
         if (song.isLocal || song.isUploaded || song.isLive || song.isPodcast || song.title.isBlank() || song.artists.isEmpty()) return null
-        if (options.quality !in listOf(6, 27) || !Regex("[A-Z]{2}").matches(options.country)) return null
-        val order = listOf(options.backend) + QobuzBackend.entries.filter { it != options.backend }
+        if (!Regex("[A-Z]{2}").matches(options.country)) return null
+        val order = QobuzBackend.entries.sortedByDescending { it == mutex.withLock { lastWorking } }
         return withTimeoutOrNull(7_500L) {
             for (backend in order) {
                 if (backend.profile in excluded) continue
@@ -95,7 +95,10 @@ internal class QobuzClient(
                         YtLogger.d("Qobuz", "Resolver failed backend=${backend.name}")
                         null
                     }
-                if (resource != null) return@withTimeoutOrNull resource
+                if (resource != null) {
+                    mutex.withLock { lastWorking = backend }
+                    return@withTimeoutOrNull resource
+                }
             }
             null
         }
@@ -157,8 +160,8 @@ internal class QobuzClient(
                     .firstOrNull { sameRecording(song, it) }
                     ?.text("id") ?: return null
             }
-        val qualities = if (options.quality == 27) listOf(27, 7, 6) else listOf(6)
-        for (quality in qualities) {
+        // Always the best available: 24-bit first, CD only when the recording has nothing better.
+        for (quality in listOf(27, 7, 6)) {
             if (mutex.withLock { (cooldowns[backend] ?: 0L) > nowMs() }) break
             val resource =
                 try {
