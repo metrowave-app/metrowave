@@ -18,6 +18,8 @@ import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.shared.api.PLAYER_NEXT_RESPONSE_LIMIT
 import com.metrolist.shared.api.SOUNDCLOUD_DOWNLOAD_PROFILE
 import com.metrolist.shared.api.SoundCloudAccount
+import com.metrolist.shared.api.qobuz.QobuzOptions
+import com.metrolist.shared.api.qobuz.QobuzPlayback
 import com.metrolist.shared.api.SoundCloudCatalog
 import com.metrolist.shared.api.SoundCloudDownloadException
 import com.metrolist.shared.api.YouTubeResponseParser.asObject
@@ -131,6 +133,8 @@ class DefaultStreamResolver(
         val losslessOutput: Boolean,
         val download: Boolean,
         val addonMatchMetadata: Pair<String, List<String>>?,
+        val qobuz: QobuzOptions?,
+        val qobuzSong: SongItem?,
     )
 
     private data class FailureKey(
@@ -450,6 +454,8 @@ class DefaultStreamResolver(
                 addons.isNotEmpty() && addonLosslessOutput(),
                 download,
                 sourceSong?.takeIf { addons.isNotEmpty() }?.let { it.title to it.artists.map { artist -> artist.name } },
+                QobuzOptions.current()?.takeUnless { download || hints.wantVideo || uploaded || videoId.isAddonTrack },
+                sourceSong?.takeIf { Settings.shared.qobuzEnabled },
             )
         val nowMs = Clock.System.now().toEpochMilliseconds()
         var flightMap = if (refresh) refreshFlights else normalFlights
@@ -724,6 +730,9 @@ class DefaultStreamResolver(
                     }
                 if (resource != null) return resource
             }
+            if (key.qobuz != null && key.qobuzSong != null) {
+                QobuzPlayback.client.resolve(key.qobuzSong, key.qobuz, excludedClients)?.let { return it }
+            }
             if (videoId.isAddonTrack) {
                 throw StreamResolveException(
                     reason = StreamResolveException.Reason.UNAVAILABLE,
@@ -767,6 +776,9 @@ class DefaultStreamResolver(
                     ).copy(videoId = videoId, playbackTracking = null, allowPlaybackTrackingFallback = false)
                 }
             }
+        }
+        if (soundCloud == null && key.qobuz != null && key.qobuzSong != null) {
+            QobuzPlayback.client.resolve(key.qobuzSong, key.qobuz, excludedClients)?.let { return it }
         }
         YtLogger.d(TAG, "resolve start hints=${hints.diagnosticSummary()} quality=$audioQuality")
         PlaybackEventLog.info(

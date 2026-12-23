@@ -234,3 +234,6 @@ val AndroidStorageAuditLocationKey = "androidStorageAuditLocation"
 val AndroidLastTrackedPlaylistSyncKey = "androidLastTrackedPlaylistSync"
 
 val SoundCloudSessionKey = "soundCloudSession"
+val QobuzEnabledKey = "qobuzEnabled"
+val QobuzBackendKey = "qobuzBackend"
+val QobuzQualityKey = "qobuzQuality"
