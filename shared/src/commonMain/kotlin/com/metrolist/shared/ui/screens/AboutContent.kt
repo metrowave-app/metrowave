@@ -140,9 +140,9 @@ data class AboutContributor(
 object AboutContributors {
     val lead: AboutContributor =
         AboutContributor(
-            name = "szponciciel00",
+            name = "szpont0",
             role = AboutContributorRole.CREATOR,
-            githubHandle = "szponciciel00",
+            githubHandle = "szpont0",
             avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
         )
 
