@@ -37,26 +37,9 @@ jobs:
       LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
       LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
 
-  ios:
-    name: Build IPA
-    uses: ./.github/workflows/reusable-ios-build.yml
-    permissions:
-      contents: read
-    with:
-      run-verification: false
-      build-ipa: true
-      upload-artifact: true
-      artifact-name: ios
-    secrets:
-      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
-      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-      LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
-      LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
-
   release:
     name: Publish GitHub Release
-    needs: [android, ios]
+    needs: [android]
     runs-on: ubuntu-latest
 
     steps:
@@ -67,10 +50,8 @@ jobs:
           path: release
           merge-multiple: true
 
-      - name: Name the release packages
-        run: |
-          mv release/Metrolist.apk release/MetroWave.apk
-          mv release/Metrolist.ipa release/MetroWave.ipa
+      - name: Name the release APK
+        run: mv release/Metrolist.apk release/MetroWave.apk
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
@@ -84,6 +65,5 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             release/MetroWave.apk
-            release/MetroWave.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
