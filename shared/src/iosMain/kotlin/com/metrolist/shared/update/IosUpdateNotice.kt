@@ -47,8 +47,8 @@ internal fun IosUpdateNotice() {
         val client = HttpClient(Darwin)
         val found =
             try {
-                val response = client.get(LATEST_RELEASE_URL) { header(HttpHeaders.Accept, "application/vnd.github+json") }
-                newerLatestRelease(response.bodyAsText(), BuildConfig.APP_VERSION)
+                val response = client.get(RELEASES_URL) { header(HttpHeaders.Accept, "application/vnd.github+json") }
+                newerRelease(response.bodyAsText(), BuildConfig.APP_VERSION)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
