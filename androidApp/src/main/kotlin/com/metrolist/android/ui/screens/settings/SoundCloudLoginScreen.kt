@@ -50,10 +50,10 @@ import com.metrolist.shared.playlistimport.awaitProviderCredentials
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.BlockScreenshots
-import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.stringResource
+import kotlin.coroutines.resume
 
 @SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -206,7 +206,11 @@ private fun WebView.loadSoundCloudSignIn() {
     soundCloudOrigins.forEach(storage::deleteOrigin)
     val expired =
         soundCloudOrigins.flatMap { origin ->
-            cookies.getCookie(origin).orEmpty().split(';').map { it.substringBefore('=').trim() }
+            cookies
+                .getCookie(origin)
+                .orEmpty()
+                .split(';')
+                .map { it.substringBefore('=').trim() }
                 .filter(String::isNotEmpty)
                 .flatMap { name ->
                     val expiry = "$name=; Max-Age=0; Path=/; Secure"
