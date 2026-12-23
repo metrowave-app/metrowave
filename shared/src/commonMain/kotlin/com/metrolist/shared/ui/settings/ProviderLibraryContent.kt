@@ -11,13 +11,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,16 +30,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.api.SoundCloudAccount
-import com.metrolist.shared.api.parseSoundCloudLink
-import com.metrolist.shared.api.playlistSongOccurrences
 import com.metrolist.shared.api.soundCloudUrl
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_logout
 import com.metrolist.shared.generated.resources.back
-import com.metrolist.shared.generated.resources.import_playlist
+import com.metrolist.shared.generated.resources.import_source_youtube_music
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.music_search_source_soundcloud
 import com.metrolist.shared.generated.resources.n_track
@@ -51,14 +45,9 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playlists
 import com.metrolist.shared.generated.resources.provider_connected
 import com.metrolist.shared.generated.resources.provider_import_failed
-import com.metrolist.shared.generated.resources.provider_import_finished
-import com.metrolist.shared.generated.resources.provider_import_partial
 import com.metrolist.shared.generated.resources.provider_library_failed
-import com.metrolist.shared.generated.resources.provider_library_next
 import com.metrolist.shared.generated.resources.provider_open
 import com.metrolist.shared.generated.resources.provider_playlist_count
-import com.metrolist.shared.generated.resources.provider_playlist_link
-import com.metrolist.shared.generated.resources.provider_save_copy
 import com.metrolist.shared.generated.resources.provider_search_playlists
 import com.metrolist.shared.generated.resources.provider_search_tracks
 import com.metrolist.shared.generated.resources.provider_show_more
@@ -73,8 +62,8 @@ import com.metrolist.shared.generated.resources.soundcloud_login_failed
 import com.metrolist.shared.generated.resources.soundcloud_login_note
 import com.metrolist.shared.generated.resources.soundcloud_sign_in
 import com.metrolist.shared.generated.resources.unlike
+import com.metrolist.shared.generated.resources.youtube_music_hero_description
 import com.metrolist.shared.generated.resources.youtube_music_sign_in
-import com.metrolist.shared.model.MusicSearchSource
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.shuffledSongs
@@ -83,6 +72,7 @@ import com.metrolist.shared.providersync.ProviderSync
 import com.metrolist.shared.providersync.SOUNDCLOUD_LIKES_ID
 import com.metrolist.shared.providersync.SyncLink
 import com.metrolist.shared.providersync.SyncProvider
+import com.metrolist.shared.providersync.YOUTUBE_LIKES_ID
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTube
@@ -92,7 +82,6 @@ import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
@@ -103,7 +92,6 @@ fun SoundCloudIntegrationContent(
     onDirectLoginFinished: (() -> Unit)? = null,
     onPlay: ((List<SongItem>) -> Unit)? = null,
     replaceSession: Boolean = false,
-    showLinkImport: Boolean = false,
     onOpenUrl: ((String) -> Unit)? = null,
 ) {
     val token = Settings.shared.soundCloudSession
@@ -185,9 +173,6 @@ fun SoundCloudIntegrationContent(
             }
         } else {
             key(token) { SoundCloudLibrary(token, onPlay, onOpenUrl) }
-        }
-        if (showLinkImport) {
-            ProviderPanel { ProviderPlaylistLinkImport(MusicSearchSource.SOUNDCLOUD) }
         }
     }
 }
@@ -410,17 +395,6 @@ private fun SoundCloudLibrary(
                 }
             }
             ProviderSyncButton(link, accountKey != null) { toggleSync(playlist) }
-            ProviderAction(
-                stringResource(Res.string.provider_save_copy),
-                MetrolistIcons.AutoMirrored.Filled.PlaylistAdd,
-                !busy && current != null && loaded.isNotEmpty(),
-            ) {
-                launchOperation(importFailed) {
-                    val fresh = tracksOf(playlist)
-                    check(Settings.shared.soundCloudSession == token)
-                    message = saveProviderPlaylist(playlist?.title ?: likedName, fresh.songs, playlist?.artwork, fresh.unavailable)
-                }
-            }
             val url = playlist?.item?.id?.let { soundCloudUrl(it) }
             if (onOpenUrl != null && url != null) {
                 ProviderAction(stringResource(Res.string.provider_open, providerName), MetrolistIcons.AutoMirrored.Filled.OpenInNew) {
@@ -516,18 +490,31 @@ private fun SoundCloudLibrary(
 }
 
 @Composable
-internal fun YouTubeMusicIntegrationContent(onOpenLogin: (() -> Unit)?) {
+internal fun YouTubeMusicIntegrationContent(
+    onOpenLogin: (() -> Unit)?,
+    onPlay: (List<SongItem>) -> Unit,
+    onOpenUrl: ((String) -> Unit)?,
+) {
     val cookie = Settings.shared.innerTubeCookie
+    val account = ProviderSync.youtubeAccountKey()
     val connected = GlobalYouTube.innerTube.hasSapCookieAuth()
+    val providerName = stringResource(Res.string.import_source_youtube_music)
+    val likedName = stringResource(Res.string.liked_songs)
+    val libraryFailed = stringResource(Res.string.provider_library_failed)
+    val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
     var playlists by remember(cookie) { mutableStateOf<List<PlaylistItem>?>(null) }
     var loadFailed by remember(cookie) { mutableStateOf(false) }
+    var playFailed by remember(cookie) { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var shown by remember(cookie) { mutableIntStateOf(PROVIDER_PAGE_SIZE) }
+    val links = ProviderSync.links.filter { it.provider == SyncProvider.YOUTUBE_MUSIC && it.account == account }
 
     LaunchedEffect(cookie, connected, revision) {
         if (!connected) return@LaunchedEffect
         loadFailed = false
         try {
-            playlists = GlobalYouTubeRepository.instance.youtubeAccountPlaylists()
+            playlists = GlobalYouTubeRepository.instance.youtubeAccountPlaylists().filterNot { it.id == YOUTUBE_LIKES_ID }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
@@ -535,20 +522,111 @@ internal fun YouTubeMusicIntegrationContent(onOpenLogin: (() -> Unit)?) {
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (!connected && onOpenLogin != null) {
-            Button(onClick = onOpenLogin) { Text(stringResource(Res.string.youtube_music_sign_in)) }
+    fun play(
+        id: String,
+        shuffle: Boolean,
+    ) {
+        if (busy) return
+        busy = true
+        playFailed = false
+        scope.launch {
+            try {
+                val local = links.firstOrNull { it.remoteId == id }?.let { ProviderSync.localSongs(it) }.orEmpty()
+                val songs =
+                    local.ifEmpty {
+                        providerPlaylistImporter()
+                            .loadYouTubePlaylist("https://music.youtube.com/playlist?list=$id")
+                            .getOrThrow()
+                            .second
+                    }
+                onPlay(if (shuffle) songs.shuffledSongs() else songs)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                playFailed = true
+            } finally {
+                busy = false
+            }
         }
-        if (connected) {
-            ProviderLibraryStatus(playlists, loadFailed, retry = { revision++ })
-            key(cookie) {
-                ProviderPlaylistRows(playlists.orEmpty(), { it.title }) { playlist ->
-                    val (title, songs, artwork) = providerPlaylistImporter().loadYouTubePlaylist(playlist.id, playlist.title).getOrThrow()
-                    saveProviderPlaylist(title, songs, artwork)
+    }
+
+    @Composable
+    fun card(
+        id: String,
+        title: String,
+        artwork: String?,
+        liked: Boolean,
+    ) {
+        val link = links.firstOrNull { it.remoteId == id }
+        ProviderCollectionCard(
+            title = title,
+            subtitle = null,
+            artwork = artwork,
+            fallback = if (liked) MetrolistIcons.Filled.Favorite else MetrolistIcons.AutoMirrored.Filled.QueueMusic,
+            accent = YouTubeMusicAccent,
+            enabled = !busy,
+            link = link,
+            canSync = account != null,
+            onOpen = { play(id, shuffle = false) },
+            onPlay = { play(id, shuffle = false) },
+            onShuffle = { play(id, shuffle = true) },
+            onToggleSync = {
+                if (link != null) {
+                    ProviderSync.unlink(link.key)
+                } else if (account != null) {
+                    val name = if (liked) "$likedName · $providerName" else title
+                    ProviderSync.sync(SyncLink(SyncProvider.YOUTUBE_MUSIC, account, id, name, liked, artwork))
+                }
+            },
+        )
+    }
+
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ProviderHero(
+            accent = YouTubeMusicAccent,
+            icon = MetrolistIconsBrand.YouTubeMusic,
+            title = Settings.shared.accountName.takeIf { connected && it.isNotBlank() } ?: providerName,
+            subtitle =
+                stringResource(if (connected) Res.string.provider_connected else Res.string.youtube_music_hero_description),
+            avatar = Settings.shared.accountThumbnail.takeIf { connected && it.isNotBlank() },
+            stats =
+                if (connected) {
+                    listOf(
+                        stringResource(Res.string.provider_playlist_count, playlists.orEmpty().size),
+                        stringResource(Res.string.provider_synced_count, links.size),
+                    )
+                } else {
+                    emptyList()
+                },
+        ) {
+            if (!connected) {
+                if (onOpenLogin != null) {
+                    ProviderPrimaryAction(
+                        stringResource(Res.string.youtube_music_sign_in),
+                        MetrolistIcons.AutoMirrored.Filled.Login,
+                        onClick = onOpenLogin,
+                    )
+                }
+            } else {
+                ProviderAction(stringResource(Res.string.refresh), MetrolistIcons.Outlined.Refresh, !busy) { revision++ }
+                if (onOpenUrl != null) {
+                    ProviderAction(stringResource(Res.string.provider_open, providerName), MetrolistIcons.AutoMirrored.Filled.OpenInNew) {
+                        onOpenUrl("https://music.youtube.com/library/playlists")
+                    }
                 }
             }
         }
-        ProviderPlaylistLinkImport(MusicSearchSource.YOUTUBE_MUSIC)
+        if (!connected) return@Column
+
+        if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+        if (playFailed) Text(libraryFailed, color = MaterialTheme.colorScheme.error)
+        ProviderSyncPanel(SyncProvider.YOUTUBE_MUSIC, providerName, account)
+        card(YOUTUBE_LIKES_ID, likedName, null, liked = true)
+        playlists.orEmpty().take(shown).forEach { card(it.id, it.title, it.thumbnail, liked = false) }
+        if (playlists.orEmpty().size > shown) {
+            OutlinedButton(onClick = { shown += PROVIDER_PAGE_SIZE }) { Text(stringResource(Res.string.provider_show_more)) }
+        }
+        ProviderLibraryStatus(playlists, loadFailed, retry = { revision++ })
     }
 }
 
@@ -574,143 +652,5 @@ internal fun ProviderLibraryStatus(
     }
 }
 
-@Composable
-internal fun <T> ProviderPlaylistRows(
-    items: List<T>,
-    title: (T) -> String,
-    importPlaylist: suspend (T) -> String,
-) {
-    if (items.isEmpty()) return
-    val scope = rememberCoroutineScope()
-    var page by remember(items) { mutableIntStateOf(0) }
-    var importing by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<String?>(null) }
-
-    Text(stringResource(Res.string.playlists), style = MaterialTheme.typography.titleMedium)
-    for (item in items.drop(page * PLAYLISTS_PER_PAGE).take(PLAYLISTS_PER_PAGE)) {
-        ListItem(
-            headlineContent = { Text(title(item), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-            trailingContent = {
-                TextButton(
-                    enabled = !importing,
-                    onClick = {
-                        importing = true
-                        result = null
-                        scope.launch {
-                            try {
-                                result = importPlaylist(item)
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (_: Exception) {
-                                result = getString(Res.string.provider_import_failed)
-                            } finally {
-                                importing = false
-                            }
-                        }
-                    },
-                ) { Text(stringResource(Res.string.import_playlist)) }
-            },
-        )
-    }
-    if (items.size > PLAYLISTS_PER_PAGE) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(enabled = page > 0 && !importing, onClick = { page-- }) { Text(stringResource(Res.string.back)) }
-            TextButton(enabled = (page + 1) * PLAYLISTS_PER_PAGE < items.size && !importing, onClick = { page++ }) {
-                Text(stringResource(Res.string.provider_library_next))
-            }
-        }
-    }
-    if (importing) CircularProgressIndicator()
-    result?.let { Text(it) }
-}
-
-@Composable
-internal fun ProviderPlaylistLinkImport(source: MusicSearchSource) {
-    val scope = rememberCoroutineScope()
-    var link by remember(source) { mutableStateOf("") }
-    var importing by remember(source) { mutableStateOf(false) }
-    var result by remember(source) { mutableStateOf<String?>(null) }
-    OutlinedTextField(
-        value = link,
-        onValueChange = { link = it },
-        label = { Text(stringResource(Res.string.provider_playlist_link)) },
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !importing,
-        singleLine = true,
-    )
-    OutlinedButton(enabled = link.isNotBlank() && !importing, onClick = {
-        val entered = link.trim()
-        importing = true
-        result = null
-        scope.launch {
-            try {
-                result =
-                    when (source) {
-                        MusicSearchSource.SOUNDCLOUD -> {
-                            val playlist =
-                                parseSoundCloudLink(entered) as? YouTubeUrlParser.ParsedUrl.Playlist
-                                    ?: error("Invalid SoundCloud playlist URL")
-                            val sections =
-                                GlobalYouTubeRepository.instance
-                                    .getPlaylistResult(
-                                        playlist.id,
-                                        applyContentFilters = false,
-                                        allowOfflineFallback = false,
-                                    ).getOrThrow()
-                            val details =
-                                sections.values
-                                    .flatten()
-                                    .filterIsInstance<PlaylistItem>()
-                                    .first()
-                            saveProviderPlaylist(details.title, sections.playlistSongOccurrences(), details.thumbnail)
-                        }
-
-                        MusicSearchSource.YOUTUBE_MUSIC -> {
-                            check(YouTubeUrlParser.parse(entered) is YouTubeUrlParser.ParsedUrl.Playlist)
-                            val (title, songs, artwork) = providerPlaylistImporter().loadYouTubePlaylist(entered).getOrThrow()
-                            saveProviderPlaylist(title, songs, artwork)
-                        }
-
-                        else -> {
-                            error("Unsupported playlist link provider")
-                        }
-                    }
-                link = ""
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                result = getString(Res.string.provider_import_failed)
-            } finally {
-                importing = false
-            }
-        }
-    }) { Text(stringResource(Res.string.import_playlist)) }
-    if (importing) CircularProgressIndicator()
-    result?.let { Text(it) }
-}
-
 internal fun providerPlaylistImporter(): PlaylistImportManager =
     PlaylistImportManager(KoinPlatform.getKoin().get<MusicDatabase>(), GlobalYouTubeRepository.instance)
-
-internal suspend fun saveProviderPlaylist(
-    title: String,
-    songs: List<SongItem>,
-    cover: String?,
-    unavailable: Int = 0,
-): String {
-    val saved =
-        providerPlaylistImporter()
-            .importVerbose(
-                title,
-                songs,
-                PlaylistImportManager.Destination.NewLocal,
-                coverUrl = cover,
-            ).getOrThrow()
-    return if (unavailable > 0) {
-        getString(Res.string.provider_import_partial, saved.importedSongCount, unavailable)
-    } else {
-        getString(Res.string.provider_import_finished, saved.importedSongCount)
-    }
-}
-
-private const val PLAYLISTS_PER_PAGE = 8

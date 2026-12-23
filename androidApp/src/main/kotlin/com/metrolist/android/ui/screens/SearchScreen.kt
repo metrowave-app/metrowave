@@ -146,6 +146,8 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.catalogSource
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.providersync.ProviderSync
+import com.metrolist.shared.providersync.SyncProvider
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -376,7 +378,9 @@ fun SearchScreen(
         if (normalized.isNotEmpty()) {
             keyboardController?.hide()
             focusManager.clearFocus(force = true)
-            if (!routeYouTubeUrl(normalized)) {
+            if (ProviderSync.importLink(normalized) == SyncProvider.SPOTIFY) {
+                searchViewModel.shared.resetSearch()
+            } else if (!routeYouTubeUrl(normalized)) {
                 isResultsPage = true
                 searchViewModel.shared.onQueryChange(normalized)
                 searchViewModel.shared.searchQuery(normalized)

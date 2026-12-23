@@ -187,8 +187,6 @@ import com.metrolist.android.ui.component.MenuState
 import com.metrolist.android.ui.component.TabTopBarHeight
 import com.metrolist.android.ui.component.TopBarIconButton
 import com.metrolist.android.ui.component.floatingBarCircle
-import com.metrolist.android.ui.screens.settings.LibraryAccount
-import com.metrolist.android.ui.screens.settings.LibraryAccountWindow
 import com.metrolist.android.ui.components.AccountMenu
 import com.metrolist.android.ui.components.DesktopCaptionBar
 import com.metrolist.android.ui.components.DesktopMiniPlayerHeight
@@ -222,6 +220,8 @@ import com.metrolist.android.ui.screens.settings.AndroidAboutScreen
 import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
 import com.metrolist.android.ui.screens.settings.BackupRestoreScreen
 import com.metrolist.android.ui.screens.settings.DevtoolsSettingsScreen
+import com.metrolist.android.ui.screens.settings.LibraryAccount
+import com.metrolist.android.ui.screens.settings.LibraryAccountWindow
 import com.metrolist.android.ui.screens.settings.ListenTogetherBlockedUsersScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherLogsScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherScreen
@@ -275,6 +275,7 @@ import com.metrolist.shared.generated.resources.downloads
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
+import com.metrolist.shared.generated.resources.import_provider_spotify
 import com.metrolist.shared.generated.resources.lastfm_session_expired_description
 import com.metrolist.shared.generated.resources.lastfm_session_expired_title
 import com.metrolist.shared.generated.resources.listen_together
@@ -293,8 +294,6 @@ import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.soundcloud_service_name
-import com.metrolist.shared.generated.resources.import_provider_spotify
-import com.metrolist.shared.model.MusicSearchSource
 import com.metrolist.shared.generated.resources.update_pending
 import com.metrolist.shared.generated.resources.updates_action
 import com.metrolist.shared.generated.resources.updates_available_message
@@ -307,11 +306,13 @@ import com.metrolist.shared.generated.resources.youtube_session_expired_title
 import com.metrolist.shared.listentogether.parseListenTogetherInvitation
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.BuiltinPlaylist
+import com.metrolist.shared.model.MusicSearchSource
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playlistimport.PlaylistImportProgressCard
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
+import com.metrolist.shared.providersync.ProviderAutoImport
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
@@ -477,6 +478,7 @@ fun MetrolistApp(
             .collectAsState()
             .value
             .takeIf { songArtworkColorsEnabled }
+    ProviderAutoImport()
     MetrolistTheme(
         darkTheme = darkTheme,
         dynamicColor = materialYouEnabled && hasDynamicColorSdk && artworkSeedColor == null,
@@ -987,6 +989,7 @@ fun MetrolistApp(
                 LibraryAccountWindow(account) { libraryAccount = null }
             }
             val inLibrary = navigationState.topLevelRoute == Screen.Library
+
             fun openSoundCloud() {
                 libraryAccount = if (Settings.shared.soundCloudSession.isBlank()) LibraryAccount.Login else LibraryAccount.SoundCloud
             }
@@ -2624,7 +2627,6 @@ fun getEntryProvider(
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                 onNavigateToPlaylist = { id, thumbnail -> navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail)) },
                 onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
-                onNavigateToPlaylistImport = { navigator.navigate(Screen.PlaylistImport) },
                 onNavigateToAutoPlaylist = { type ->
                     // Keep podcast auto playlists on the Library stack so Back returns to the podcast library.
                     navigator.navigate(Screen.Library)

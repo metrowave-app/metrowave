@@ -5604,7 +5604,7 @@
     <string name="soundcloud_login_failed">Could not verify the SoundCloud session. Try signing in again.</string>
     <string name="soundcloud_login_page_failed">The SoundCloud sign-in page could not load.</string>
     <string name="youtube_music_sign_in">Sign in to YouTube Music</string>
-    <string name="provider_library_description">Account and playlist imports</string>
+    <string name="provider_library_description">Your library, synced</string>
     <string name="provider_library_failed">Could not load your playlists. Check your connection or sign in again.</string>
     <string name="provider_library_next">Next</string>
     <string name="provider_playlist_link">Playlist link</string>
@@ -5628,6 +5628,10 @@
     <string name="provider_playlist_count">%1$d playlists</string>
     <string name="provider_sync_title">Sync</string>
     <string name="provider_sync_description">Synced playlists are one-way copies in your library. Edits to a copy are replaced on the next sync. Your %1$s account is never changed.</string>
+    <string name="youtube_music_hero_description">Sign in to bring your liked songs and playlists into MetroWave, or paste a playlist link into search.</string>
+    <string name="provider_import_all">Import all</string>
+    <string name="provider_import_on_sign_in">Import when I sign in</string>
+    <string name="provider_import_on_sign_in_description">Add your liked songs and playlists to the library and keep them as synced copies</string>
     <string name="provider_sync_all">Sync all</string>
     <string name="provider_auto_sync">Sync automatically</string>
     <string name="provider_auto_sync_description">Refresh copies older than 6 hours when MetroWave starts</string>

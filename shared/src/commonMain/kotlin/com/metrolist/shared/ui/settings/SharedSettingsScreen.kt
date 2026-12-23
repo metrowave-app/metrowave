@@ -1069,6 +1069,10 @@ private fun SettingsItemRow(
         )
         return
     }
+    if (item.control == SettingsControl.CUSTOM && item.bare) {
+        item.customContent?.invoke(onSettingValueChanged)
+        return
+    }
     if (item.control == SettingsControl.CUSTOM) {
         Surface(
             modifier = Modifier.fillMaxWidth(),

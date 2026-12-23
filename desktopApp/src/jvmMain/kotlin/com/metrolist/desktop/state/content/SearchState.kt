@@ -16,6 +16,8 @@ import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.search_history_removal_failed
 import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.providersync.ProviderSync
+import com.metrolist.shared.providersync.SyncProvider
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.viewmodels.SearchViewModel
 import kotlinx.coroutines.launch
@@ -58,6 +60,10 @@ object SearchState {
     fun search(query: String): Boolean {
         val normalized = query.trim()
         if (normalized.isBlank()) return false
+        if (ProviderSync.importLink(normalized) == SyncProvider.SPOTIFY) {
+            controller.resetSearch()
+            return true
+        }
         val link = resolveDesktopSearchLink(normalized)
         if (link != null) {
             UiState.showSettings = false

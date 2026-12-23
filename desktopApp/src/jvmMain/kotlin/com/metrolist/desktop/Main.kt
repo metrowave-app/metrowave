@@ -179,6 +179,7 @@ import com.metrolist.shared.generated.resources.technical_information
 import com.metrolist.shared.generated.resources.window_title_now_playing
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
+import com.metrolist.shared.providersync.ProviderAutoImport
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.LibraryFilterType
@@ -295,6 +296,7 @@ private fun WindowScope.AppContent(
     isLinux: Boolean,
 ) {
     MetrolistTheme {
+        ProviderAutoImport()
         val colorScheme = MaterialTheme.colorScheme
         WindowsWindowBackground(colorScheme.background)
         val isExpandedPlayerVisible = PlayerState.currentTrack != null && PlayerState.isExpanded

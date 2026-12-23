@@ -192,6 +192,7 @@ data class SettingsItemRegistration(
     val onSliderChanged: ((Float) -> Unit)? = null,
     val onTextChanged: ((String) -> Unit)? = null,
     val customContent: (@Composable (onSettingValueChanged: () -> Unit) -> Unit)? = null,
+    val bare: Boolean = false,
 )
 
 data class SettingsGroupRegistration(
@@ -437,6 +438,7 @@ class SettingsGroupRegistryBuilder internal constructor(
         title: String,
         description: String? = null,
         enabled: Boolean = true,
+        bare: Boolean = false,
         content: @Composable (onSettingValueChanged: () -> Unit) -> Unit,
     ) {
         items +=
@@ -447,6 +449,7 @@ class SettingsGroupRegistryBuilder internal constructor(
                 control = SettingsControl.CUSTOM,
                 enabled = enabled,
                 customContent = content,
+                bare = bare,
             )
     }
 

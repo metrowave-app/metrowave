@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -47,6 +48,9 @@ import com.metrolist.shared.generated.resources.provider_auto_sync
 import com.metrolist.shared.generated.resources.provider_auto_sync_description
 import com.metrolist.shared.generated.resources.provider_days_ago
 import com.metrolist.shared.generated.resources.provider_hours_ago
+import com.metrolist.shared.generated.resources.provider_import_all
+import com.metrolist.shared.generated.resources.provider_import_on_sign_in
+import com.metrolist.shared.generated.resources.provider_import_on_sign_in_description
 import com.metrolist.shared.generated.resources.provider_just_now
 import com.metrolist.shared.generated.resources.provider_keep_synced
 import com.metrolist.shared.generated.resources.provider_minutes_ago
@@ -77,12 +81,13 @@ import kotlin.time.Clock
 
 internal val SpotifyAccent = Color(0xFF1DB954)
 internal val SoundCloudAccent = Color(0xFFFF5500)
+internal val YouTubeMusicAccent = Color(0xFFFF0033)
 
 internal const val PROVIDER_PAGE_SIZE = 10
 
 /** A tinted gradient keeps theme text readable while still carrying the provider colour. */
 @Composable
-internal fun providerBrush(accent: Color): Brush = Brush.linearGradient(listOf(accent.copy(alpha = 0.38f), accent.copy(alpha = 0.06f)))
+internal fun providerBrush(accent: Color): Brush = Brush.linearGradient(listOf(accent.copy(alpha = 0.24f), accent.copy(alpha = 0.04f)))
 
 @Composable
 internal fun ProviderHero(
@@ -98,6 +103,7 @@ internal fun ProviderHero(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .background(providerBrush(accent))
             .padding(20.dp)
             .animateContentSize(),
@@ -111,11 +117,16 @@ internal fun ProviderHero(
                 Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
                 if (avatar != null) AsyncImage(url = avatar, modifier = Modifier.size(64.dp), shape = CircleShape)
             }
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
         }
+        Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
         if (stats.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 stats.forEach { stat ->
@@ -176,18 +187,24 @@ internal fun ProviderSyncPanel(
     val links = ProviderSync.links.filter { it.provider == provider && it.account == account }
     val running = links.any { statuses[it.key] == SyncStatus.Running }
     ProviderPanel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(Res.string.provider_sync_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
+        Text(stringResource(Res.string.provider_sync_title), style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = { ProviderSync.importAll(provider) }) {
+                Icon(MetrolistIcons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(Res.string.provider_import_all), Modifier.padding(start = 8.dp))
+            }
             FilledTonalButton(enabled = !running && links.isNotEmpty(), onClick = { links.forEach(ProviderSync::sync) }) {
                 Icon(MetrolistIcons.Outlined.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(Res.string.provider_sync_all), Modifier.padding(start = 8.dp))
             }
         }
         if (running) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+        ProviderToggleRow(
+            title = stringResource(Res.string.provider_import_on_sign_in),
+            description = stringResource(Res.string.provider_import_on_sign_in_description),
+            checked = Settings.shared.providerImportOnSignIn,
+            onCheckedChange = { Settings.shared.providerImportOnSignIn = it },
+        )
         ProviderToggleRow(
             title = stringResource(Res.string.provider_auto_sync),
             description = stringResource(Res.string.provider_auto_sync_description),
@@ -304,7 +321,7 @@ internal fun ProviderPrimaryAction(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    Button(enabled = enabled, onClick = onClick) {
+    Button(enabled = enabled, onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(label, Modifier.padding(start = 8.dp))
     }

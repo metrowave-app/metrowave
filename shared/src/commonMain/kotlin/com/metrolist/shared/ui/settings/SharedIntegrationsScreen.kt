@@ -316,7 +316,7 @@ private fun buildIntegrationsRegistry(
             tone = SettingsTone.GREEN,
         ) {
             group("spotify", "") {
-                custom("spotifyAccount", title) { SpotifyIntegrationContent(login, host.onPlayProviderSongs, host.onOpenUrl) }
+                custom("spotifyAccount", title, bare = true) { SpotifyIntegrationContent(login, host.onPlayProviderSongs, host.onOpenUrl) }
             }
         }
     }
@@ -329,11 +329,10 @@ private fun buildIntegrationsRegistry(
         tone = SettingsTone.ORANGE,
     ) {
         group("soundCloud", "") {
-            custom("soundCloudAccount", soundCloud) {
+            custom("soundCloudAccount", soundCloud, bare = true) {
                 SoundCloudIntegrationContent(
                     loginContent = host.soundCloudLogin,
                     onPlay = host.onPlayProviderSongs,
-                    showLinkImport = true,
                     onOpenUrl = host.onOpenUrl,
                 )
             }
@@ -348,7 +347,9 @@ private fun buildIntegrationsRegistry(
         tone = SettingsTone.ROSE,
     ) {
         group("youtubeMusic", "") {
-            custom("youtubeMusicAccount", youtubeMusic) { YouTubeMusicIntegrationContent(host.onOpenYouTubeMusicLogin) }
+            custom("youtubeMusicAccount", youtubeMusic, bare = true) {
+                YouTubeMusicIntegrationContent(host.onOpenYouTubeMusicLogin, host.onPlayProviderSongs, host.onOpenUrl)
+            }
         }
     }
     builder.page(

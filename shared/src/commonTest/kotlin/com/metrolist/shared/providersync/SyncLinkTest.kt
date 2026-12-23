@@ -3,6 +3,7 @@ package com.metrolist.shared.providersync
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SyncLinkTest {
@@ -44,5 +45,23 @@ class SyncLinkTest {
         assertTrue(synced.isDue(1_000 + AUTO_SYNC_INTERVAL_MS))
         // A clock that moved backwards must not freeze syncing.
         assertTrue(synced.isDue(0))
+    }
+
+    @Test
+    fun playlistAndAlbumLinksAreImportedButOtherLinksAreNot() {
+        val spotify = PublicPlaylistLink(SyncProvider.SPOTIFY, "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")
+        assertEquals(spotify, publicPlaylistLink(" https://open.spotify.com/intl-pl/playlist/37i9dQZF1DXcBWIGoYBM5M?si=1 "))
+        assertEquals(
+            PublicPlaylistLink(SyncProvider.YOUTUBE_MUSIC, "PL4fGSI1pDJn5kI81J1fYWK5eZRl1zJ5kM"),
+            publicPlaylistLink("https://music.youtube.com/playlist?list=PL4fGSI1pDJn5kI81J1fYWK5eZRl1zJ5kM&si=2"),
+        )
+        assertEquals(SyncProvider.SOUNDCLOUD, publicPlaylistLink("https://soundcloud.com/artist/sets/mix")?.provider)
+        listOf(
+            "https://open.spotify.com/track/37i9dQZF1DXcBWIGoYBM5M",
+            "https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RDAMVMdQw4w9WgXcQ",
+            "https://soundcloud.com/artist/song",
+            "37i9dQZF1DXcBWIGoYBM5M",
+            "playlist",
+        ).forEach { assertNull(publicPlaylistLink(it), it) }
     }
 }

@@ -182,6 +182,9 @@ import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.renameStoredPlaylist
 import com.metrolist.shared.playlist.updateStoredPlaylist
 import com.metrolist.shared.playlistimport.PlaylistImportProgressCard
+import com.metrolist.shared.providersync.ProviderAutoImport
+import com.metrolist.shared.providersync.ProviderSync
+import com.metrolist.shared.providersync.SyncProvider
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.MiniPlayerType
@@ -829,6 +832,7 @@ fun MobileApp(
                 ?.thumbnail
                 ?.takeIf { Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme },
         )
+    ProviderAutoImport()
     MetrolistTheme(
         seedColor =
             resolveThemeSeedColor(
@@ -1210,6 +1214,10 @@ fun MobileApp(
                                     },
                                     onSearch = search@{ query ->
                                         cancelVideoLookup()
+                                        if (ProviderSync.importLink(query) == SyncProvider.SPOTIFY) {
+                                            searchViewModel.resetSearch()
+                                            return@search
+                                        }
                                         if (openSoundCloudLink(query.trim())) return@search
                                         when (val parsed = parseYouTubeUrl(query)) {
                                             is YouTubeUrlParser.ParsedUrl.Video -> {

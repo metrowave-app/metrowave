@@ -3,15 +3,30 @@ package com.metrolist.shared.providersync
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
 import com.metrolist.shared.api.SoundCloudAccount
+import com.metrolist.shared.api.SoundCloudCatalog
+import com.metrolist.shared.api.isSoundCloudShortLink
+import com.metrolist.shared.api.playlistSongOccurrences
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ImportTrackMatch
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.import_provider_spotify
+import com.metrolist.shared.generated.resources.import_source_youtube_music
+import com.metrolist.shared.generated.resources.liked_songs
+import com.metrolist.shared.generated.resources.music_search_source_soundcloud
+import com.metrolist.shared.generated.resources.provider_import_failed
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.PlaylistImportManager
+import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
+import com.metrolist.shared.playlistimport.SpotifyUrlPlaylistImporter
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.spotifyimport.spotifyAccount
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -30,6 +45,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import meow.nyx.spotlib.PlaylistMeta
 import meow.nyx.spotlib.PlaylistSource
+import org.jetbrains.compose.resources.getString
 import org.koin.mp.KoinPlatform
 import kotlin.time.Clock
 
@@ -54,6 +70,7 @@ private class SyncException(
 
 private const val SPOTIFY_MATCH_PROVIDER = "spotify_sync"
 const val SOUNDCLOUD_LIKES_ID = "likes"
+const val YOUTUBE_LIKES_ID = "LM"
 
 /** Mirrors provider playlists into local playlists. It only reads from the provider. */
 object ProviderSync {
@@ -62,6 +79,8 @@ object ProviderSync {
     private val linksLock = SynchronizedObject()
     private val statusState = MutableStateFlow<Map<String, SyncStatus>>(emptyMap())
     val statuses: StateFlow<Map<String, SyncStatus>> = statusState.asStateFlow()
+
+    private val importMutex = Mutex()
 
     /** Snapshot state read, so composables recompose when links change. */
     val links: List<SyncLink> get() = SyncLinkCodec.decode(Settings.shared.providerSyncLinks)
@@ -85,6 +104,122 @@ object ProviderSync {
         scope.launch { run(link) }
     }
 
+    /**
+     * Copies the playlist that [text] links to into the library. Returns its provider, or null if [text] is not a
+     * playlist link. SoundCloud short links are expanded first and also return null.
+     */
+    fun importLink(text: String): SyncProvider? {
+        val value = text.trim()
+        if (isSoundCloudShortLink(value)) {
+            scope.launch { SoundCloudCatalog.expandShortLink(value)?.let(::importLink) }
+            return null
+        }
+        val link = publicPlaylistLink(value) ?: return null
+        scope.launch {
+            importCollection(
+                SyncLink(provider = link.provider, account = PASTED_LINK_ACCOUNT, remoteId = link.remoteId, name = ""),
+            )
+        }
+        return link.provider
+    }
+
+    /** Imports the library of every account that signed in since the last call. */
+    fun importNewAccounts() {
+        scope.launch { importMutex.withLock { SyncProvider.entries.forEach { importAccount(it, force = false) } } }
+    }
+
+    /** Imports every playlist of the signed-in account, including ones that were removed from syncing. */
+    fun importAll(provider: SyncProvider) {
+        scope.launch { importMutex.withLock { importAccount(provider, force = true) } }
+    }
+
+    /** The signed-in YouTube Music account, null while signed out. */
+    fun youtubeAccountKey(): String? =
+        with(Settings.shared) { accountChannelHandle.ifBlank { accountEmail }.ifBlank { dataSyncId } }
+            .takeIf { it.isNotBlank() && GlobalYouTube.innerTube.hasSapCookieAuth() }
+
+    private suspend fun importAccount(
+        provider: SyncProvider,
+        force: Boolean,
+    ) {
+        val prefix = "${provider.name}|"
+        val imported =
+            Settings.shared.providerImportedAccounts
+                .lines()
+                .filter(String::isNotBlank)
+        if (!isSignedIn(provider)) {
+            // Forget the account, so signing in again imports it again.
+            Settings.shared.providerImportedAccounts = imported.filterNot { it.startsWith(prefix) }.joinToString("\n")
+            return
+        }
+        if (!force && !Settings.shared.providerImportOnSignIn) return
+        try {
+            val account = accountOf(provider) ?: return
+            if (!force && prefix + account in imported) return
+            collectionsOf(provider, account).forEach { importCollection(it) }
+            Settings.shared.providerImportedAccounts = (imported + (prefix + account)).distinct().joinToString("\n")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Not recorded, so the next start tries again.
+        }
+    }
+
+    private suspend fun accountOf(provider: SyncProvider): String? =
+        when (provider) {
+            SyncProvider.SPOTIFY -> spotifyAccount.profile().let { it.uri ?: it.username }
+            SyncProvider.SOUNDCLOUD -> SoundCloudAccount.profile(Settings.shared.soundCloudSession)?.id
+            SyncProvider.YOUTUBE_MUSIC -> youtubeAccountKey()
+        }
+
+    private suspend fun collectionsOf(
+        provider: SyncProvider,
+        account: String,
+    ): List<SyncLink> {
+        val likedName = getString(Res.string.liked_songs)
+
+        fun liked(
+            remoteId: String,
+            providerName: String,
+        ) = SyncLink(provider, account, remoteId, "$likedName · $providerName", liked = true)
+
+        return when (provider) {
+            SyncProvider.SPOTIFY -> {
+                val providerName = getString(Res.string.import_provider_spotify)
+                SpotifyImportManager.accountPlaylists(spotifyAccount.loadPlaylists(), likedName).map {
+                    if (it.source == PlaylistSource.LIKED_SONGS) {
+                        liked(it.uri, providerName)
+                    } else {
+                        SyncLink(provider, account, it.uri, it.name, artwork = it.image)
+                    }
+                }
+            }
+
+            SyncProvider.SOUNDCLOUD -> {
+                val playlists = SoundCloudAccount.playlists(Settings.shared.soundCloudSession)
+                listOf(liked(SOUNDCLOUD_LIKES_ID, getString(Res.string.music_search_source_soundcloud))) +
+                    playlists.map { SyncLink(provider, account, it.id, it.title, artwork = it.artwork) }
+            }
+
+            SyncProvider.YOUTUBE_MUSIC -> {
+                val playlists = GlobalYouTubeRepository.instance.youtubeAccountPlaylists()
+                listOf(liked(YOUTUBE_LIKES_ID, getString(Res.string.import_source_youtube_music))) +
+                    playlists
+                        .filterNot { it.id == YOUTUBE_LIKES_ID }
+                        .map { SyncLink(provider, account, it.id, it.title, artwork = it.thumbnail) }
+            }
+        }
+    }
+
+    /** Syncs [link], starting a new copy if the old one was deleted. */
+    private suspend fun importCollection(link: SyncLink) {
+        val stored = links.firstOrNull { it.key == link.key }
+        if (stored != null && stored.localPlaylistId.isNotBlank() && database.dao().findPlaylistEntity(stored.localPlaylistId) == null) {
+            unlink(link.key)
+        }
+        sync(link)
+    }
+
     fun unlink(key: String) {
         editLinks { links -> links.filterNot { it.key == key } }
         statusState.update { it - key }
@@ -95,14 +230,15 @@ object ProviderSync {
         if (!Settings.shared.providerAutoSync) return
         val now = Clock.System.now().toEpochMilliseconds()
         links
-            .filter { it.isDue(now) && it.isSignedIn() }
+            .filter { it.isDue(now) && (it.account == PASTED_LINK_ACCOUNT || isSignedIn(it.provider)) }
             .forEach(::sync)
     }
 
-    private fun SyncLink.isSignedIn(): Boolean =
+    private fun isSignedIn(provider: SyncProvider): Boolean =
         when (provider) {
             SyncProvider.SPOTIFY -> Settings.shared.spotifySession.isNotBlank()
             SyncProvider.SOUNDCLOUD -> Settings.shared.soundCloudSession.isNotBlank()
+            SyncProvider.YOUTUBE_MUSIC -> Settings.shared.innerTubeCookie.isNotBlank()
         }
 
     private fun markRunning(key: String): Boolean {
@@ -123,9 +259,14 @@ object ProviderSync {
         val status =
             try {
                 syncMutex.withLock {
-                    when (link.provider) {
-                        SyncProvider.SPOTIFY -> syncSpotify(link)
-                        SyncProvider.SOUNDCLOUD -> syncSoundCloud(link)
+                    if (link.account == PASTED_LINK_ACCOUNT) {
+                        syncPastedLink(link)
+                    } else {
+                        when (link.provider) {
+                            SyncProvider.SPOTIFY -> syncSpotify(link)
+                            SyncProvider.SOUNDCLOUD -> syncSoundCloud(link)
+                            SyncProvider.YOUTUBE_MUSIC -> syncYouTube(link)
+                        }
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -201,6 +342,94 @@ object ProviderSync {
         requireNotEmptied(link, remoteCount)
         val songs = BlockedContent.filterSongs(result.songs)
         return write(link, songs, remoteCount) { token == Settings.shared.soundCloudSession }
+    }
+
+    private suspend fun syncYouTube(requested: SyncLink): SyncStatus? {
+        val link = current(requested)
+        if (youtubeAccountKey() != link.account) throw SyncException(SyncFailure.ACCOUNT_CHANGED)
+        val (_, songs, artwork) = youtubePlaylist(link.remoteId)
+        return write(link.copy(artwork = link.artwork ?: artwork), BlockedContent.filterSongs(songs), songs.size) {
+            youtubeAccountKey() == link.account
+        }
+    }
+
+    private suspend fun youtubePlaylist(id: String) =
+        PlaylistImportManager(database, GlobalYouTubeRepository.instance)
+            .loadYouTubePlaylist("https://music.youtube.com/playlist?list=$id")
+            .getOrThrow()
+
+    /** Pasted links show their progress in the import card, because no provider page is open. */
+    private suspend fun syncPastedLink(requested: SyncLink): SyncStatus? {
+        val link = current(requested)
+        val providerName =
+            getString(
+                when (link.provider) {
+                    SyncProvider.SPOTIFY -> Res.string.import_provider_spotify
+                    SyncProvider.SOUNDCLOUD -> Res.string.music_search_source_soundcloud
+                    SyncProvider.YOUTUBE_MUSIC -> Res.string.import_source_youtube_music
+                },
+            )
+        // Never take the card from an import that is still running.
+        val card =
+            if (PlaylistImportStatusManager.activeImport.value?.isRunning == true) {
+                null
+            } else {
+                PlaylistImportStatusManager.startImport(link.name.ifBlank { providerName }, providerName)
+            }
+        try {
+            var remoteCount = 0
+            val (title, songs, artwork) =
+                when (link.provider) {
+                    SyncProvider.SPOTIFY -> {
+                        val data = SpotifyUrlPlaylistImporter.loadPlaylist(link.remoteId).getOrThrow()
+                        remoteCount = data.tracks.size
+                        val matched =
+                            PlaylistImportManager(database, GlobalYouTubeRepository.instance)
+                                .resolveImportTracks(data.tracks, null, data.provider)
+                                .map { it.second }
+                        Triple(data.title, matched, data.coverUrl)
+                    }
+
+                    SyncProvider.SOUNDCLOUD -> {
+                        val sections =
+                            GlobalYouTubeRepository.instance
+                                .getPlaylistResult(link.remoteId, applyContentFilters = false, allowOfflineFallback = false)
+                                .getOrThrow()
+                        val details =
+                            sections.values
+                                .flatten()
+                                .filterIsInstance<PlaylistItem>()
+                                .first()
+                        Triple(details.title, sections.playlistSongOccurrences(), details.thumbnail)
+                    }
+
+                    SyncProvider.YOUTUBE_MUSIC -> {
+                        youtubePlaylist(link.remoteId)
+                    }
+                }
+            if (remoteCount == 0) remoteCount = songs.size
+            requireNotEmptied(link, remoteCount)
+            val named = link.copy(name = link.name.ifBlank { title }, artwork = link.artwork ?: artwork)
+            val visible = BlockedContent.filterSongs(songs)
+            val status = write(named, visible, remoteCount) { true }
+            card?.let {
+                PlaylistImportStatusManager.complete(
+                    it,
+                    ImportProgressState.Completed(named.name, remoteCount, visible.size, visible.size, named.name),
+                )
+            }
+            return status
+        } catch (cancelled: CancellationException) {
+            card?.let(PlaylistImportStatusManager::clear)
+            throw cancelled
+        } catch (error: Exception) {
+            card?.let {
+                PlaylistImportStatusManager.fail(it, ImportProgressState.Failed(getString(Res.string.provider_import_failed), error))
+            }
+            // A link that never produced a copy is dropped, so pasting it again starts over.
+            if (link.localPlaylistId.isBlank()) editLinks { links -> links.filterNot { it.key == link.key } }
+            throw error
+        }
     }
 
     /** An empty answer for a collection that had tracks is more likely a provider fault than a real clear-out. */

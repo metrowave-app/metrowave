@@ -37,7 +37,6 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.provider_connected
 import com.metrolist.shared.generated.resources.provider_open
 import com.metrolist.shared.generated.resources.provider_playlist_count
-import com.metrolist.shared.generated.resources.provider_save_copy
 import com.metrolist.shared.generated.resources.provider_search_playlists
 import com.metrolist.shared.generated.resources.provider_search_tracks
 import com.metrolist.shared.generated.resources.provider_show_more
@@ -93,7 +92,6 @@ fun SpotifyIntegrationContent(
     var tracks by remember { mutableStateOf(emptyList<TrackItem>()) }
     var next by remember { mutableStateOf<Int?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var saved by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     var playlistQuery by remember { mutableStateOf("") }
@@ -158,7 +156,6 @@ fun SpotifyIntegrationContent(
         if (busy) return
         busy = true
         error = null
-        saved = null
         job =
             scope.launch {
                 try {
@@ -299,7 +296,6 @@ fun SpotifyIntegrationContent(
 
         if (busy && !loginOpen) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
         if (!loginOpen) error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        saved?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
 
         val playlist = selected
         if (playlist == null) {
@@ -363,7 +359,6 @@ fun SpotifyIntegrationContent(
                 tracks = emptyList()
                 next = null
                 error = null
-                saved = null
             }
             ProviderPanel {
                 ProviderArtwork(playlist.image, MetrolistIconsBrand.Spotify, SpotifyAccent, 120.dp)
@@ -381,19 +376,6 @@ fun SpotifyIntegrationContent(
                         if (link != null) playCollection(playlist, shuffle = true) else launchOperation { playTracks(tracks, true) }
                     }
                     ProviderSyncButton(link, accountKey != null) { toggleSync(playlist) }
-                    ProviderAction(stringResource(Res.string.provider_save_copy), MetrolistIcons.AutoMirrored.Filled.PlaylistAdd, !busy) {
-                        launchOperation {
-                            val generation = spotifyAccount.generation
-                            val allTracks = spotifyAccount.importablePlaylistTracks(playlist)
-                            val songs = GlobalYouTubeRepository.instance.resolveSpotifyTracks(allTracks)
-                            if (generation != spotifyAccount.generation || Settings.shared.spotifySession.isBlank()) return@launchOperation
-                            if (songs.isEmpty()) {
-                                error = noRecording
-                            } else {
-                                saved = saveProviderPlaylist(nameOf(playlist), songs, playlist.image, allTracks.size - songs.size)
-                            }
-                        }
-                    }
                     if (onOpenUrl != null) {
                         ProviderAction(
                             stringResource(Res.string.provider_open, providerName),
