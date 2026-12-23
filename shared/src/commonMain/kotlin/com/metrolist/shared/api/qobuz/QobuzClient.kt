@@ -80,7 +80,8 @@ internal class QobuzClient(
     ): PlaybackResource? {
         if (song.isLocal || song.isUploaded || song.isLive || song.isPodcast || song.title.isBlank() || song.artists.isEmpty()) return null
         if (!Regex("[A-Z]{2}").matches(options.country)) return null
-        val order = QobuzBackend.entries.sortedByDescending { it == mutex.withLock { lastWorking } }
+        val preferred = mutex.withLock { lastWorking }
+        val order = QobuzBackend.entries.sortedByDescending { it == preferred }
         return withTimeoutOrNull(7_500L) {
             for (backend in order) {
                 if (backend.profile in excluded) continue
