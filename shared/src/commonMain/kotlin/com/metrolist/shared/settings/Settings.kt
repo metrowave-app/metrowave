@@ -297,9 +297,7 @@ class Settings(
     var spotifyHomeEnabled by preference(true)
     var spotifySearchEnabled by preference(false)
     var providerSyncLinks by preference("")
-    var providerAutoSync by preference(false)
-    var providerImportOnSignIn by preference(true)
-    var providerImportedAccounts by preference("")
+    var providerSeenCollections by preference("")
 
     private var storedAppLanguage by preference(AppLanguageKey, "SYSTEM")
     var appLanguage: String

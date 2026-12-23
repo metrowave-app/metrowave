@@ -425,9 +425,9 @@ Shuffle keeps one artist from playing twice in a row whenever another artist is 
 
 ### Spotify and SoundCloud sync
 
-**Keep synced** on a Spotify or SoundCloud playlist, or on liked songs, creates a local playlist that mirrors it. Sync is one-way and only reads from the provider. Edits to the copy are replaced on the next sync. **Stop syncing** keeps the copy, and deleting the copy ends the sync on its next run.
+The liked songs and playlists of a signed-in YouTube Music, Spotify or SoundCloud account each get a local playlist that mirrors them. Pasting a public playlist or album link into search imports it the same way. **Keep synced** restores one that was stopped, and **Import all** restores all of them. Sync is one-way and only reads from the provider. Edits to the copy are replaced on the next sync. **Stop syncing** keeps the copy, and deleting the copy ends the sync on its next run.
 
-Each link records the provider account that created it. Another account never writes to that copy. A failed request, an empty answer for a collection that had tracks, or a result with no playable track leaves the copy unchanged. Spotify tracks reuse their earlier matches, so a failed lookup does not drop a song that was already there. **Sync automatically** is off by default and refreshes copies older than six hours when Home starts or a provider page opens. Links are stored in settings, so no database migration is involved.
+Each link records the provider account that created it. Another account never writes to that copy. A failed request, an empty answer for a collection that had tracks, or a result with no playable track leaves the copy unchanged. Spotify tracks reuse their earlier matches, so a failed lookup does not drop a song that was already there. Every link syncs whenever the app comes to the front, and new collections are imported then. The Integrations list shows YouTube Music and Spotify; SoundCloud signs in from the account menu, and desktop has no SoundCloud sign-in entry. Links are stored in settings, so no database migration is involved.
 
 ### Discord
 

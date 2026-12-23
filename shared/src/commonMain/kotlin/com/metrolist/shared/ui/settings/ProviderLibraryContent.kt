@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -215,7 +215,6 @@ private fun SoundCloudLibrary(
         try {
             profile = SoundCloudAccount.profile(token)
             playlists = SoundCloudAccount.playlists(token)
-            ProviderSync.autoSync()
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
@@ -643,7 +642,7 @@ internal fun ProviderLibraryStatus(
         }
 
         items == null -> {
-            CircularProgressIndicator()
+            ContainedLoadingIndicator()
         }
 
         items.isEmpty() -> {

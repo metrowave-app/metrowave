@@ -88,7 +88,3 @@ internal fun syncChanges(
     }
     return added to remaining.values.sum()
 }
-
-internal const val AUTO_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000L
-
-internal fun SyncLink.isDue(now: Long): Boolean = now - lastSyncedAt >= AUTO_SYNC_INTERVAL_MS || now < lastSyncedAt

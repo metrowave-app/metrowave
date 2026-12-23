@@ -320,21 +320,24 @@ private fun buildIntegrationsRegistry(
             }
         }
     }
-    val soundCloud = stringResource(Res.string.music_search_source_soundcloud)
-    builder.page(
-        id = SettingsPageId.SOUNDCLOUD,
-        title = soundCloud,
-        subtitle = stringResource(Res.string.provider_library_description),
-        icon = MetrolistIconsBrand.SoundCloud,
-        tone = SettingsTone.ORANGE,
-    ) {
-        group("soundCloud", "") {
-            custom("soundCloudAccount", soundCloud, bare = true) {
-                SoundCloudIntegrationContent(
-                    loginContent = host.soundCloudLogin,
-                    onPlay = host.onPlayProviderSongs,
-                    onOpenUrl = host.onOpenUrl,
-                )
+    // Not listed among the integrations. The account menu still links here to sign in and out.
+    if (host.initialPage == SettingsPageId.SOUNDCLOUD) {
+        val soundCloud = stringResource(Res.string.music_search_source_soundcloud)
+        builder.page(
+            id = SettingsPageId.SOUNDCLOUD,
+            title = soundCloud,
+            subtitle = stringResource(Res.string.provider_library_description),
+            icon = MetrolistIconsBrand.SoundCloud,
+            tone = SettingsTone.ORANGE,
+        ) {
+            group("soundCloud", "") {
+                custom("soundCloudAccount", soundCloud, bare = true) {
+                    SoundCloudIntegrationContent(
+                        loginContent = host.soundCloudLogin,
+                        onPlay = host.onPlayProviderSongs,
+                        onOpenUrl = host.onOpenUrl,
+                    )
+                }
             }
         }
     }
@@ -733,7 +736,6 @@ private fun buildIntegrationsRegistry(
         stringResource(Res.string.general),
         *listOfNotNull(
             SettingsPageId.ADDONS,
-            SettingsPageId.SOUNDCLOUD,
             SettingsPageId.YOUTUBE_MUSIC,
             SettingsPageId.SPOTIFY.takeIf { host.spotifyLogin != null },
             SettingsPageId.DISCORD,

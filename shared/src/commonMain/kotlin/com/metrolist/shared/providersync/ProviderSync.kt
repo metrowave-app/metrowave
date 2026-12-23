@@ -123,14 +123,14 @@ object ProviderSync {
         return link.provider
     }
 
-    /** Imports the library of every account that signed in since the last call. */
-    fun importNewAccounts() {
-        scope.launch { importMutex.withLock { SyncProvider.entries.forEach { importAccount(it, force = false) } } }
+    /** Imports the liked songs and playlists that signed-in accounts gained since the last call. */
+    fun importNewCollections() {
+        scope.launch { importMutex.withLock { SyncProvider.entries.forEach { importAccount(it, includeRemoved = false) } } }
     }
 
     /** Imports every playlist of the signed-in account, including ones that were removed from syncing. */
     fun importAll(provider: SyncProvider) {
-        scope.launch { importMutex.withLock { importAccount(provider, force = true) } }
+        scope.launch { importMutex.withLock { importAccount(provider, includeRemoved = true) } }
     }
 
     /** The signed-in YouTube Music account, null while signed out. */
@@ -140,28 +140,28 @@ object ProviderSync {
 
     private suspend fun importAccount(
         provider: SyncProvider,
-        force: Boolean,
+        includeRemoved: Boolean,
     ) {
         val prefix = "${provider.name}|"
-        val imported =
-            Settings.shared.providerImportedAccounts
+        val seen =
+            Settings.shared.providerSeenCollections
                 .lines()
                 .filter(String::isNotBlank)
+                .toSet()
         if (!isSignedIn(provider)) {
             // Forget the account, so signing in again imports it again.
-            Settings.shared.providerImportedAccounts = imported.filterNot { it.startsWith(prefix) }.joinToString("\n")
+            Settings.shared.providerSeenCollections = seen.filterNot { it.startsWith(prefix) }.joinToString("\n")
             return
         }
-        if (!force && !Settings.shared.providerImportOnSignIn) return
         try {
             val account = accountOf(provider) ?: return
-            if (!force && prefix + account in imported) return
-            collectionsOf(provider, account).forEach { importCollection(it) }
-            Settings.shared.providerImportedAccounts = (imported + (prefix + account)).distinct().joinToString("\n")
+            val collections = collectionsOf(provider, account)
+            collections.filter { includeRemoved || it.key !in seen }.forEach { importCollection(it) }
+            Settings.shared.providerSeenCollections = (seen + collections.map { it.key }).joinToString("\n")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            // Not recorded, so the next start tries again.
+            // Nothing is recorded, so the next start tries again.
         }
     }
 
@@ -225,12 +225,10 @@ object ProviderSync {
         statusState.update { it - key }
     }
 
-    /** Syncs links that are due. Links of signed-out or other accounts fail without touching their playlists. */
-    fun autoSync() {
-        if (!Settings.shared.providerAutoSync) return
-        val now = Clock.System.now().toEpochMilliseconds()
+    /** Syncs every link. Links of signed-out or other accounts fail without touching their playlists. */
+    fun syncAll() {
         links
-            .filter { it.isDue(now) && (it.account == PASTED_LINK_ACCOUNT || isSignedIn(it.provider)) }
+            .filter { it.account == PASTED_LINK_ACCOUNT || isSignedIn(it.provider) }
             .forEach(::sync)
     }
 

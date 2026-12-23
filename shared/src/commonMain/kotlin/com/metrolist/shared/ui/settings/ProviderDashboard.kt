@@ -25,6 +25,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -44,13 +45,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.play
-import com.metrolist.shared.generated.resources.provider_auto_sync
-import com.metrolist.shared.generated.resources.provider_auto_sync_description
 import com.metrolist.shared.generated.resources.provider_days_ago
 import com.metrolist.shared.generated.resources.provider_hours_ago
 import com.metrolist.shared.generated.resources.provider_import_all
-import com.metrolist.shared.generated.resources.provider_import_on_sign_in
-import com.metrolist.shared.generated.resources.provider_import_on_sign_in_description
 import com.metrolist.shared.generated.resources.provider_just_now
 import com.metrolist.shared.generated.resources.provider_keep_synced
 import com.metrolist.shared.generated.resources.provider_minutes_ago
@@ -76,6 +73,7 @@ import com.metrolist.shared.providersync.SyncStatus
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.toPolygonShape
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 
@@ -111,7 +109,7 @@ internal fun ProviderHero(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(64.dp).clip(CircleShape).background(accent),
+                Modifier.size(72.dp).background(accent, MaterialShapes.Cookie9Sided.toPolygonShape()),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
@@ -124,6 +122,7 @@ internal fun ProviderHero(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
+                fontWeight = MaterialTheme.typography.headlineSmallEmphasized.fontWeight,
             )
         }
         Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
@@ -199,21 +198,6 @@ internal fun ProviderSyncPanel(
             }
         }
         if (running) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-        ProviderToggleRow(
-            title = stringResource(Res.string.provider_import_on_sign_in),
-            description = stringResource(Res.string.provider_import_on_sign_in_description),
-            checked = Settings.shared.providerImportOnSignIn,
-            onCheckedChange = { Settings.shared.providerImportOnSignIn = it },
-        )
-        ProviderToggleRow(
-            title = stringResource(Res.string.provider_auto_sync),
-            description = stringResource(Res.string.provider_auto_sync_description),
-            checked = Settings.shared.providerAutoSync,
-            onCheckedChange = {
-                Settings.shared.providerAutoSync = it
-                ProviderSync.autoSync()
-            },
-        )
         Text(
             stringResource(Res.string.provider_sync_description, providerName),
             style = MaterialTheme.typography.bodySmall,
@@ -308,7 +292,12 @@ internal fun ProviderAction(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    TextButton(enabled = enabled, onClick = onClick, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
+    FilledTonalButton(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
+        enabled = enabled,
+        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+    ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(label, Modifier.padding(start = 8.dp))
     }
@@ -321,9 +310,15 @@ internal fun ProviderPrimaryAction(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    Button(enabled = enabled, onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        Text(label, Modifier.padding(start = 8.dp))
+    Button(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
+        modifier = Modifier.heightIn(min = 56.dp),
+        enabled = enabled,
+        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        Text(label, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
     }
 }
 

@@ -5630,11 +5630,7 @@
     <string name="provider_sync_description">Synced playlists are one-way copies in your library. Edits to a copy are replaced on the next sync. Your %1$s account is never changed.</string>
     <string name="youtube_music_hero_description">Sign in to bring your liked songs and playlists into MetroWave, or paste a playlist link into search.</string>
     <string name="provider_import_all">Import all</string>
-    <string name="provider_import_on_sign_in">Import when I sign in</string>
-    <string name="provider_import_on_sign_in_description">Add your liked songs and playlists to the library and keep them as synced copies</string>
     <string name="provider_sync_all">Sync all</string>
-    <string name="provider_auto_sync">Sync automatically</string>
-    <string name="provider_auto_sync_description">Refresh copies older than 6 hours when MetroWave starts</string>
     <string name="provider_keep_synced">Keep synced</string>
     <string name="provider_stop_sync">Stop syncing</string>
     <string name="provider_syncing">Syncing…</string>

@@ -214,7 +214,6 @@ fun SpotifyIntegrationContent(
         if (connected) {
             launchOperation {
                 loadLibrary()
-                ProviderSync.autoSync()
             }
         } else {
             clearLibrary()
