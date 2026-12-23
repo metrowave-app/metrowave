@@ -11,6 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.api.lyrics.AiProviderPresets
+import com.metrolist.shared.constants.QobuzEnabledKey
+import com.metrolist.shared.constants.QobuzBackendKey
+import com.metrolist.shared.constants.QobuzQualityKey
 import com.metrolist.shared.constants.ActiveLyricsTextPositionKey
 import com.metrolist.shared.constants.AiSlopBlocklistCacheKey
 import com.metrolist.shared.constants.AiSlopBlocklistUpdatedAtKey
@@ -565,6 +568,10 @@ class Settings(
     var pauseListenHistory by preference(false)
     var pauseSearchHistory by preference(false)
     var hideRecentSearches by preference(HideRecentSearchesKey, false)
+    var qobuzEnabled by preference(QobuzEnabledKey, false)
+    var qobuzBackend by preference(QobuzBackendKey, "MONOKENNY")
+    var qobuzQuality by preference(QobuzQualityKey, 6)
+
     var bitChordAddons by preference(BitChordAddonsKey, "[]")
     var mobileMusicSearchSource by preference(MusicSearchSource.SOUNDCLOUD)
     var searchHistory by preference("")
