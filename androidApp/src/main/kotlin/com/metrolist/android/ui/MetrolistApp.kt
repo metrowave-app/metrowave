@@ -1764,6 +1764,24 @@ fun MetrolistApp(
                                                                 libraryScrollToTopEvents,
                                                                 libraryViewModel,
                                                                 onSearchResultsVisible = { searchResultsVisible = it },
+                                                                searchSourceSwitcher =
+                                                                    if (usesDirectionalNavigation) {
+                                                                        null
+                                                                    } else {
+                                                                        {
+                                                                            MusicSearchSourceMenu(
+                                                                                selected = Settings.shared.mobileMusicSearchSource,
+                                                                                onSelect = { Settings.shared.mobileMusicSearchSource = it },
+                                                                                onOpenIntegrations = {
+                                                                                    navigator.navigate(
+                                                                                        Screen.Integrations,
+                                                                                    )
+                                                                                },
+                                                                                onOpenSoundCloudAccount = ::openSoundCloud,
+                                                                                compact = true,
+                                                                            )
+                                                                        }
+                                                                    },
                                                             )
                                                         }
                                                     CompositionLocalProvider(LocalHostDefaultProvider provides routeHostDefaults) {
@@ -2541,6 +2559,7 @@ fun getEntryProvider(
     libraryScrollToTopEvents: SharedFlow<Long>,
     libraryViewModel: LibraryViewModel,
     onSearchResultsVisible: (Boolean) -> Unit = {},
+    searchSourceSwitcher: (@Composable () -> Unit)? = null,
 ): (NavKey) -> NavEntry<NavKey> =
     entryProvider<NavKey> {
         entry<Screen.Home>(metadata = navTabMetadata) {
@@ -2631,6 +2650,7 @@ fun getEntryProvider(
                 initialQuery = pendingSearchQuery(),
                 onInitialQueryConsumed = onSearchQueryConsumed,
                 onSearchResultsVisible = onSearchResultsVisible,
+                sourceSwitcher = searchSourceSwitcher,
             )
         }
 

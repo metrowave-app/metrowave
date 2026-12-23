@@ -1203,6 +1203,18 @@ fun MobileApp(
                                 LaunchedEffect(searchViewModel) { searchViewModel.refreshSearchHistory() }
                                 SearchScreen(
                                     focusRequester = searchFocusRequester,
+                                    searchBarTrailing = {
+                                        MusicSearchSourceMenu(
+                                            compact = true,
+                                            onOpenIntegrations = { open(MobileRoute.Integrations()) },
+                                            onOpenSoundCloudAccount = { open(MobileRoute.Integrations(SettingsPageId.SOUNDCLOUD)) },
+                                            selected = musicSearchSource,
+                                            onSelect = {
+                                                Settings.shared.mobileMusicSearchSource = it
+                                                searchViewModel.selectSource(it)
+                                            },
+                                        )
+                                    },
                                     itemContainer = { item, content ->
                                         if (item is SongItem) SongSwipeActions(item, onSwipeFeedback, content = content) else content()
                                     },

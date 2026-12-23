@@ -51,6 +51,7 @@ fun MusicSearchSourceMenu(
     inFloatingBar: Boolean = false,
     onOpenIntegrations: (() -> Unit)? = null,
     onOpenSoundCloudAccount: (() -> Unit)? = null,
+    compact: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
@@ -73,14 +74,20 @@ fun MusicSearchSourceMenu(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(selected.catalogSource.icon, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(
-                    text = stringResource(selected.catalogSource.labelResource),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                Icon(
+                    selected.catalogSource.icon,
+                    contentDescription = if (compact) stringResource(selected.catalogSource.labelResource) else null,
+                    modifier = Modifier.size(18.dp),
                 )
+                if (!compact) {
+                    Text(
+                        text = stringResource(selected.catalogSource.labelResource),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
                 Icon(
                     MetrolistIcons.Rounded.KeyboardArrowDown,
                     contentDescription = null,

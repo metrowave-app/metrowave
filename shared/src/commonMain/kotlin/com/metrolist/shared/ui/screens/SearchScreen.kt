@@ -130,6 +130,7 @@ fun SearchScreen(
     searchBarEndPadding: Dp = 0.dp,
     onAlbumPlay: ((AlbumItem) -> Unit)? = null,
     onRecentSongMenu: ((SongItem, () -> Unit) -> Unit)? = null,
+    searchBarTrailing: (@Composable () -> Unit)? = null,
 ) {
     val query = uiState.query
     val isQuerySubmitted = uiState.isQuerySubmitted
@@ -154,25 +155,30 @@ fun SearchScreen(
 
             Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (showSearchBar) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(end = searchBarEndPadding),
-                        contentAlignment = Alignment.TopCenter,
-                    ) {
-                        Box(modifier = if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth()) {
-                            SearchBar(
-                                query = query,
-                                onQueryChange = onQueryChange,
-                                onSearch = onSearch,
-                                onClear = { onQueryChange("") },
-                                onBack = onBack,
-                                onMicrophoneClick = onMicrophoneClick,
-                                microphoneContentDescription = text.microphoneContentDescription,
-                                isQuerySubmitted = isQuerySubmitted,
-                                focusRequester = focusRequester,
-                                placeholder = text.searchPlaceholder,
-                                backLabel = text.back,
-                                clearLabel = text.clear,
-                            )
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier.weight(1f).padding(end = searchBarEndPadding),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            Box(modifier = if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth()) {
+                                SearchBar(
+                                    query = query,
+                                    onQueryChange = onQueryChange,
+                                    onSearch = onSearch,
+                                    onClear = { onQueryChange("") },
+                                    onBack = onBack,
+                                    onMicrophoneClick = onMicrophoneClick,
+                                    microphoneContentDescription = text.microphoneContentDescription,
+                                    isQuerySubmitted = isQuerySubmitted,
+                                    focusRequester = focusRequester,
+                                    placeholder = text.searchPlaceholder,
+                                    backLabel = text.back,
+                                    clearLabel = text.clear,
+                                )
+                            }
+                        }
+                        if (searchBarTrailing != null) {
+                            Box(Modifier.padding(end = 12.dp)) { searchBarTrailing() }
                         }
                     }
                 }
