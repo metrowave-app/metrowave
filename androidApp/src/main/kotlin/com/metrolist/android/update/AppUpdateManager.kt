@@ -59,14 +59,6 @@ data class GitHubRelease(
     val updateKey: String get() = if (isNightly) "$NIGHTLY_TAG:${apk?.digest}" else version
     val isPublishedStable: Boolean
         get() = !draft && !prerelease && ReleaseVersion.parse(tagName)?.prerelease?.isEmpty() == true
-
-    /** Beta builds also follow newer betas. Stable builds only follow stable releases. */
-    fun isUpdateFor(currentVersion: String): Boolean {
-        val current = ReleaseVersion.parse(currentVersion) ?: return false
-        val offered = ReleaseVersion.parse(version) ?: return false
-        return !draft && offered > current && (isPublishedStable || current.prerelease.isNotEmpty())
-    }
-
     val apk: GitHubReleaseAsset?
         get() {
             val candidates =
@@ -232,8 +224,8 @@ object AppUpdateManager {
                     if (!crashRecovery) Settings.shared.lastUpdateCheckTimestamp = now
                     val update =
                         publicReleases.firstOrNull { release ->
-                            release.isUpdateFor(currentVersion) ||
-                                (crashRecovery && compareVersions(release.version, currentVersion) > 0)
+                            (crashRecovery || release.isPublishedStable) &&
+                                compareVersions(release.version, currentVersion) > 0
                         } ?: allReleases.firstOrNull(GitHubRelease::isNightly)?.takeIf { nightly ->
                             // A crash offers the nightly even on the stable channel, since it may already carry the fix.
                             (crashRecovery || followsNightlyUpdates(Settings.shared.updateChannel, currentVersion)) &&
@@ -420,7 +412,7 @@ object AppUpdateManager {
                 if (it.isNightly) {
                     followsNightlyUpdates(Settings.shared.updateChannel, currentVersion) && isNewNightly(it, confirm = true)
                 } else {
-                    it.isUpdateFor(currentVersion)
+                    it.isPublishedStable && compareVersions(it.version, currentVersion) > 0
                 }
             }
 

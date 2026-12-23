@@ -29,19 +29,6 @@ class AppUpdateManagerTest {
         assertNull(releaseWithAssets("Metrolist.apk", "METROLIST.APK").apk)
     }
 
-    @Test
-    fun betaBuildsFollowNewerBetasAndStableBuildsDoNot() {
-        val beta = releaseWithAssets("MetroWave.apk").copy(tagName = "v0.3.1-beta", prerelease = true)
-        val stable = beta.copy(tagName = "v0.3.1", prerelease = false)
-
-        assertTrue(beta.isUpdateFor("0.3.0-beta"))
-        assertTrue(stable.isUpdateFor("0.3.0-beta"))
-        assertTrue(stable.isUpdateFor("0.3.0"))
-        assertFalse(beta.isUpdateFor("0.3.0"))
-        assertFalse(beta.isUpdateFor("0.3.1-beta"))
-        assertFalse(beta.copy(draft = true).isUpdateFor("0.3.0-beta"))
-    }
-
     private fun releaseWithAssets(vararg names: String) =
         GitHubRelease(
             tagName = "v14.0.0",
