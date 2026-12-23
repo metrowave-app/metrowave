@@ -36,6 +36,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -55,6 +56,7 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.file.FileSystemException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Properties
@@ -997,7 +999,20 @@ class DesktopCastPlaybackTest {
             manager.release()
             player.release()
             receiver.close()
-            localFile?.let(Files::deleteIfExists)
+            localFile?.let { deleteWhenReleased(it) }
+        }
+
+        /** The player closes its decoder in the background, and Windows cannot delete a file that is still open. */
+        private suspend fun deleteWhenReleased(file: Path) {
+            repeat(100) {
+                try {
+                    Files.deleteIfExists(file)
+                    return
+                } catch (_: FileSystemException) {
+                    delay(50L)
+                }
+            }
+            Files.deleteIfExists(file)
         }
     }
 
