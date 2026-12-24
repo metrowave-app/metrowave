@@ -4,6 +4,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -91,5 +92,42 @@ class QueuePlaybackResolveDeadlineTest {
 
             assertNull(result)
             assertEquals(30_000L, testScheduler.currentTime)
+        }
+
+    @Test
+    fun queueStartWaitsForTheConnectionAndRetriesOnNetworkChange() =
+        runTest {
+            val attempts = mutableListOf<Long>()
+            val started =
+                retryQueueStart(
+                    nowMs = { testScheduler.currentTime },
+                    shouldRetry = { true },
+                    awaitNetworkChange = { delay(if (attempts.size == 3) 500L else 60_000L) },
+                ) {
+                    attempts += testScheduler.currentTime
+                    attempts.size == 4
+                }
+
+            assertTrue(started)
+            assertEquals(listOf(0L, 1_000L, 3_000L, 3_500L), attempts)
+        }
+
+    @Test
+    fun queueStartGivesUpAfterItsLimitOrWhenPlaybackIsNoLongerWanted() =
+        runTest {
+            var attempts = 0
+            var retry = false
+
+            suspend fun start() =
+                retryQueueStart({ testScheduler.currentTime }, { retry }, { delay(60_000L) }) {
+                    attempts++
+                    false
+                }
+
+            assertFalse(start())
+            assertEquals(1, attempts)
+            retry = true
+            assertFalse(start())
+            assertTrue(testScheduler.currentTime in 60_000L..70_000L)
         }
 }

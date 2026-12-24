@@ -411,6 +411,10 @@ Desktop song selection, skips, receiver EOF and Radio use one transition owner. 
 
 The SoundCloud Home adds **Forgotten favorites** and **This time last year** from the listening history on this device. The second covers the fifteen days either side of the date one year ago. Each shelf is left out when it has no songs.
 
+### Starting a song on an unstable connection
+
+On Android, a queued song whose stream fails to load because of the network is tried again for up to a minute, sooner when the network changes. Pausing or choosing another song stops the retries. The error appears only after they run out.
+
 ### SoundCloud client ID
 
 SoundCloud requests use the public client ID of its website. When SoundCloud rotates it, a request that fails with HTTP 401 looks up the current ID and retries once. A failed SoundCloud track does not count toward the YouTube extraction cooldown.

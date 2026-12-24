@@ -1774,7 +1774,8 @@ class MusicService :
         var errorReason: String? = null
         var playbackFailure: Throwable? = null
         var urlRecoveryBudget: PlaybackRecoveryBudget? = null
-        val started =
+
+        suspend fun startOnce(): Boolean =
             withQueueLoading(isPlaybackLoading = true) {
                 val cachedAudio =
                     offlineAudio ?: if (!wantVideo && sourceSong.canSwitchToAudioTrack) {
@@ -2032,6 +2033,23 @@ class MusicService :
                 }
                 false
             }
+
+        // Android can report a connection that carries no data yet, so a song that should be playing waits for it.
+        val started =
+            retryQueueStart(
+                nowMs = SystemClock::elapsedRealtime,
+                shouldRetry = {
+                    stagedShouldCommit == null && !requestHandledBySync && !sync.isActive && player.wantsPlayback &&
+                        PlaybackNetworkStateStore.current.connected &&
+                        PlaybackNetworkRecovery.handles(PlaybackFailureClassifier.fromThrowable(playbackFailure)) &&
+                        isCurrentRequest(expectedWantVideo = wantVideo)
+                },
+                awaitNetworkChange = {
+                    val network = PlaybackNetworkStateStore.current
+                    withQueueLoading(isPlaybackLoading = true) { PlaybackNetworkStateStore.state.first { it != network } }
+                },
+                start = ::startOnce,
+            )
 
         if (requestHandledBySync) return false
         if (!isCurrentRequest(playbackSong.id, expectedWantVideo = wantVideo)) return false
