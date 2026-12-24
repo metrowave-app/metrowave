@@ -856,6 +856,8 @@ object DownloadManager {
                                 files.add(entry)
                             }
                             updateProgress(song.id, 1f)
+                            updateState(song.id, DownloadState.DOWNLOADED)
+                            _sessionCompletedCount.update { it + 1 }
                         }
 
                         val targetSongId = song.id
@@ -910,9 +912,6 @@ object DownloadManager {
                                 enrichmentJob.cancel()
                             }
                         }
-
-                        updateState(song.id, DownloadState.DOWNLOADED)
-                        _sessionCompletedCount.update { it + 1 }
                     }
                     lyricsEnricher.enqueue(song)
                 } catch (e: CancellationException) {
