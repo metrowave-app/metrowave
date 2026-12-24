@@ -29,6 +29,18 @@ internal fun isSoundCloudMediaUrl(value: String): Boolean {
         (url.host.endsWith(".sndcdn.com") || url.host.endsWith(".soundcloud.cloud"))
 }
 
+/**
+ * Resolves [reference] found at [base]. Ktor's takeFrom keeps the base query, which would add the playlist's
+ * signature to every signed segment address and make the server refuse it.
+ */
+internal fun resolveUrlReference(
+    base: String,
+    reference: String,
+): String {
+    if (reference.startsWith("https://", ignoreCase = true)) return reference
+    return URLBuilder(base).apply { parameters.clear() }.takeFrom(reference).buildString()
+}
+
 /** The files that make up an HLS recording, in order. Encrypted, live and partial playlists are refused. */
 internal fun soundCloudPlaylistParts(
     manifestUrl: String,
@@ -46,13 +58,12 @@ internal fun soundCloudPlaylistParts(
         "Unsupported SoundCloud playlist"
     }
 
-    fun absolute(reference: String) = URLBuilder(manifestUrl).takeFrom(reference).buildString()
     val parts =
         lines.mapNotNull { line ->
             when {
-                line.startsWith("#EXT-X-MAP") -> absolute(requireNotNull(MAP_URI.find(line)).groupValues[1])
+                line.startsWith("#EXT-X-MAP") -> resolveUrlReference(manifestUrl, requireNotNull(MAP_URI.find(line)).groupValues[1])
                 line.startsWith("#") -> null
-                else -> absolute(line)
+                else -> resolveUrlReference(manifestUrl, line)
             }
         }
     require(parts.size in 1..MAX_PLAYLIST_SEGMENTS && parts.all(::isSoundCloudMediaUrl)) { "Unsupported SoundCloud playlist" }

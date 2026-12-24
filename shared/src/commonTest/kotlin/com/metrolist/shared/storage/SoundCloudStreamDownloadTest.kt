@@ -50,6 +50,17 @@ class SoundCloudStreamDownloadTest {
         }
 
     @Test
+    fun signedSegmentAddressesDoNotInheritThePlaylistQuery() {
+        val segment = "https://cf-hls-media.sndcdn.com/media/a.mp3?Policy=segment&Signature=a~b_"
+        val manifest = "#EXTM3U\n#EXTINF:9,\n$segment\n#EXTINF:9,\nb.mp3\n#EXT-X-ENDLIST\n"
+
+        assertEquals(
+            listOf(segment, "https://playback.media-streaming.soundcloud.cloud/song/b.mp3"),
+            soundCloudPlaylistParts(manifestUrl, manifest),
+        )
+    }
+
+    @Test
     fun encryptedPartialAndForeignPlaylistsAreRefused() {
         fun parts(body: String) = soundCloudPlaylistParts(manifestUrl, "#EXTM3U\n$body")
         assertFailsWith<IllegalArgumentException> { parts("#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"k\"\na.m4s\n#EXT-X-ENDLIST") }

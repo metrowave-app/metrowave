@@ -9,8 +9,6 @@ import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.URLBuilder
-import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -116,7 +114,7 @@ private suspend fun fetchAudioResponse(
                     try {
                         if (response.status.value in 300..399) {
                             val location = response.headers[HttpHeaders.Location] ?: error("Audio redirect location is missing")
-                            redirect = URLBuilder(url).takeFrom(location).buildString()
+                            redirect = resolveUrlReference(url, location)
                             return@execute null
                         }
                         val partial = response.status == HttpStatusCode.PartialContent
