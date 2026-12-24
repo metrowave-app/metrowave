@@ -83,8 +83,8 @@ object PlaybackEventLog {
         profileId: String? = null,
         details: Map<String, String> = emptyMap(),
         error: Throwable? = null,
+        timestampMs: Long = Clock.System.now().toEpochMilliseconds(),
     ) {
-        val timestampMs = Clock.System.now().toEpochMilliseconds()
         events.append { id ->
             PlaybackEvent(
                 id = id,
