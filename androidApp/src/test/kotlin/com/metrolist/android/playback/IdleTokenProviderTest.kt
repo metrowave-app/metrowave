@@ -29,19 +29,19 @@ class IdleTokenProviderTest {
             val provider = RecordingTokenProvider()
             backgroundScope.launch { releaseIdleTokenProvider(active, MutableStateFlow(false), provider) }
             runCurrent()
-            advanceTimeBy(120_000)
+            advanceTimeBy(720_000)
             runCurrent()
             assertEquals(0, provider.closes)
 
             active.value = false
             runCurrent()
-            advanceTimeBy(59_999)
+            advanceTimeBy(359_999)
             runCurrent()
             assertEquals(0, provider.closes)
             advanceTimeBy(1)
             runCurrent()
             assertEquals(1, provider.closes)
-            advanceTimeBy(120_000)
+            advanceTimeBy(720_000)
             runCurrent()
             assertEquals(1, provider.closes)
         }
@@ -53,16 +53,16 @@ class IdleTokenProviderTest {
             val provider = RecordingTokenProvider()
             backgroundScope.launch { releaseIdleTokenProvider(active, MutableStateFlow(false), provider) }
             runCurrent()
-            advanceTimeBy(59_000)
+            advanceTimeBy(359_000)
             active.value = true
             runCurrent()
-            advanceTimeBy(120_000)
+            advanceTimeBy(720_000)
             runCurrent()
             assertEquals(0, provider.closes)
 
             active.value = false
             runCurrent()
-            advanceTimeBy(60_000)
+            advanceTimeBy(360_000)
             runCurrent()
             assertEquals(1, provider.closes)
         }
@@ -75,7 +75,7 @@ class IdleTokenProviderTest {
             val provider = RecordingTokenProvider { releaseAllowed.await() }
             val observer = backgroundScope.launch { releaseIdleTokenProvider(active, MutableStateFlow(false), provider) }
             runCurrent()
-            advanceTimeBy(60_000)
+            advanceTimeBy(360_000)
             runCurrent()
             assertEquals(1, provider.attempts)
             assertEquals(0, provider.closes)
@@ -114,16 +114,16 @@ class IdleTokenProviderTest {
             val provider = RecordingTokenProvider()
             backgroundScope.launch { releaseIdleTokenProvider(MutableStateFlow(false), loading, provider) }
             runCurrent()
-            advanceTimeBy(59_000)
+            advanceTimeBy(359_000)
             loading.value = true
             runCurrent()
-            advanceTimeBy(120_000)
+            advanceTimeBy(720_000)
             runCurrent()
             assertEquals(0, provider.closes)
 
             loading.value = false
             runCurrent()
-            advanceTimeBy(60_000)
+            advanceTimeBy(360_000)
             runCurrent()
             assertEquals(1, provider.closes)
         }
@@ -158,7 +158,7 @@ class IdleTokenProviderTest {
             runCurrent()
             assertFalse(prepared.isCompleted)
             assertNull(playedSong)
-            advanceTimeBy(15_000)
+            advanceTimeBy(315_000)
             runCurrent()
             assertEquals(1, provider.closes)
             assertTrue(incomingIntent.isCompleted)

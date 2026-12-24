@@ -429,7 +429,7 @@ class DownloadQueueStateTest {
         }
 
     @Test
-    fun resourceRefreshStopsAfterTwoFailedAttempts() =
+    fun resourceRefreshStopsAfterThreeFailedAttempts() =
         runTest {
             var attempts = 0
 
@@ -442,7 +442,7 @@ class DownloadQueueStateTest {
             } catch (_: DownloadTransferException) {
             }
 
-            assertEquals(2, attempts)
+            assertEquals(3, attempts)
         }
 
     @Test
@@ -530,10 +530,15 @@ class DownloadQueueStateTest {
             var caught: Exception? = null
 
             try {
-                downloadWithResourceRefresh(resolve = { refresh ->
-                    refreshes += refresh
-                    "direct"
-                }) {
+                var cancelled = false
+                downloadWithResourceRefresh(
+                    resolve = { refresh ->
+                        refreshes += refresh
+                        "direct"
+                    },
+                    isCancelled = { cancelled },
+                ) {
+                    cancelled = true
                     throw cancellation
                 }
             } catch (e: CancellationException) {

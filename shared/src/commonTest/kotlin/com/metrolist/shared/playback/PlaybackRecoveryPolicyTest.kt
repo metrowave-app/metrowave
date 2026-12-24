@@ -44,7 +44,13 @@ class PlaybackRecoveryPolicyTest {
             assertTrue(budget.canStart(now))
             assertEquals(now + 30_000L, budget.deadlineAtMs)
             val decision = PlaybackRecoveryPolicy.decide(category, budget, now)
-            assertEquals(PlaybackRecoveryAction.REFRESH_URL, decision.action)
+            val expected =
+                if (category == PlaybackFailureCategory.CDN_FORBIDDEN) {
+                    PlaybackRecoveryAction.RELOAD_PLAYER_CONFIG
+                } else {
+                    PlaybackRecoveryAction.REFRESH_URL
+                }
+            assertEquals(expected, decision.action)
             budget = decision.budget.consumeRequest()
         }
         val progressed = budget.forPlaybackFailure(150_000L, 200_000L, PlaybackFailureCategory.CDN_FORBIDDEN)
@@ -99,7 +105,7 @@ class PlaybackRecoveryPolicyTest {
         val budget = PlaybackRecoveryBudget.starting(1_000L)
 
         assertEquals(
-            PlaybackRecoveryAction.REFRESH_URL,
+            PlaybackRecoveryAction.RELOAD_PLAYER_CONFIG,
             PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.CDN_FORBIDDEN, budget, 1_000L).action,
         )
         assertEquals(

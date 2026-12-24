@@ -68,12 +68,15 @@ class IosAudioRecoveryTest {
         recovery.select(resource.videoId)
         val failure = IosAudioCaptureFailure(resource, true, forbidden)
         assertTrue(failure.shouldExcludeProfile)
+        // The first rejection reloads the player configuration and keeps the profile.
         assertTrue(recovery.retry(failure))
-        assertFalse(recovery.retry(failure))
+        assertTrue(recovery.reloadPlayerConfig)
+        assertTrue(recovery.excludedProfiles(resource.videoId).isEmpty())
+        assertTrue(recovery.retry(failure))
+        assertFalse(recovery.reloadPlayerConfig)
         assertFalse(recovery.forceAac(resource.videoId))
         assertEquals(setOf(resource.profileId), recovery.excludedProfiles(resource.videoId))
-        assertTrue(recovery.retry(failure.copy(resource = resource.copy(profileId = "TVHTML5_SIMPLY__po"))))
-        assertFalse(recovery.retry(failure.copy(resource = resource.copy(profileId = "WEB_CREATOR__po"))))
+        assertFalse(recovery.retry(failure.copy(resource = resource.copy(profileId = "TVHTML5_SIMPLY__po"))))
         assertTrue(recovery.retry(failure.copy(cause = null)))
         assertTrue(recovery.forceAac(resource.videoId))
     }
