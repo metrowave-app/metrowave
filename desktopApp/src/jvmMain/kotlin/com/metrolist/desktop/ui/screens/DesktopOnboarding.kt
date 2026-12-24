@@ -50,8 +50,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
+import com.metrolist.desktop.spotifyimport.SpotifyLoginDialog
 import com.metrolist.desktop.state.DesktopLocaleManager
 import com.metrolist.desktop.state.appLanguageChoices
+import com.metrolist.desktop.state.auth.AuthState
 import com.metrolist.desktop.utils.pickDesktopFile
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_name
@@ -61,6 +63,8 @@ import com.metrolist.shared.generated.resources.finish
 import com.metrolist.shared.generated.resources.log_in
 import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.no
+import com.metrolist.shared.generated.resources.onboarding_accounts_description
+import com.metrolist.shared.generated.resources.onboarding_accounts_title
 import com.metrolist.shared.generated.resources.onboarding_backup_picker_error
 import com.metrolist.shared.generated.resources.onboarding_backup_picker_title
 import com.metrolist.shared.generated.resources.onboarding_backup_restore_failed
@@ -82,15 +86,19 @@ import com.metrolist.shared.generated.resources.restore_from_backup
 import com.metrolist.shared.generated.resources.settings_localization
 import com.metrolist.shared.generated.resources.settings_playback
 import com.metrolist.shared.generated.resources.side_menu_welcome
+import com.metrolist.shared.generated.resources.skip
 import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.onboarding.OnboardingAccounts
 import com.metrolist.shared.ui.onboarding.OnboardingPage
 import com.metrolist.shared.ui.onboarding.OnboardingPageContent
 import com.metrolist.shared.ui.onboarding.OnboardingPreferences
 import com.metrolist.shared.ui.onboarding.OnboardingTransition
+import com.metrolist.shared.ui.onboarding.hasOnboardingAccount
 import com.metrolist.shared.ui.settings.SettingsHostChoice
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
@@ -114,6 +122,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                 if (isCrashReportingAvailable()) add(OnboardingPage.CRASH_REPORTS)
                 add(OnboardingPage.LANGUAGE_LYRICS)
                 add(OnboardingPage.PLAYBACK)
+                add(OnboardingPage.ACCOUNTS)
                 add(OnboardingPage.FINISH)
             }
         }
@@ -122,6 +131,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
     var sendCrashReports by rememberSaveable { mutableStateOf(false) }
     var isWorking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var signingInToYouTubeMusic by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val restorePickerTitle = stringResource(Res.string.onboarding_backup_picker_title)
@@ -179,6 +189,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                     OnboardingPage.CRASH_REPORTS -> stringResource(Res.string.onboarding_crash_reports_title)
                     OnboardingPage.LANGUAGE_LYRICS -> stringResource(Res.string.settings_localization)
                     OnboardingPage.PLAYBACK -> stringResource(Res.string.settings_playback)
+                    OnboardingPage.ACCOUNTS -> stringResource(Res.string.onboarding_accounts_title)
                     OnboardingPage.FINISH -> stringResource(Res.string.onboarding_finish_title)
                     else -> error("Unsupported desktop onboarding page")
                 },
@@ -200,6 +211,10 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                         stringResource(Res.string.onboarding_playback_description)
                     }
 
+                    OnboardingPage.ACCOUNTS -> {
+                        stringResource(Res.string.onboarding_accounts_description)
+                    }
+
                     OnboardingPage.FINISH -> {
                         stringResource(Res.string.onboarding_finish_description)
                     }
@@ -210,16 +225,32 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                     OnboardingPage.CRASH_REPORTS -> MetrolistIcons.Outlined.Security
                     OnboardingPage.LANGUAGE_LYRICS -> MetrolistIcons.Outlined.Language
                     OnboardingPage.PLAYBACK -> MetrolistIcons.Outlined.PlayArrow
+                    OnboardingPage.ACCOUNTS -> MetrolistIcons.Outlined.AccountCircle
                     OnboardingPage.FINISH -> MetrolistIcons.Filled.Check
                 },
             step = index + 1,
             stepCount = pages.size,
             primaryLabel =
                 when (page) {
-                    OnboardingPage.WELCOME -> stringResource(Res.string.onboarding_begin_setup)
-                    OnboardingPage.CRASH_REPORTS -> stringResource(Res.string.yes)
-                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> stringResource(Res.string.continue_action)
-                    OnboardingPage.FINISH -> stringResource(Res.string.finish)
+                    OnboardingPage.WELCOME -> {
+                        stringResource(Res.string.onboarding_begin_setup)
+                    }
+
+                    OnboardingPage.CRASH_REPORTS -> {
+                        stringResource(Res.string.yes)
+                    }
+
+                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> {
+                        stringResource(Res.string.continue_action)
+                    }
+
+                    OnboardingPage.ACCOUNTS -> {
+                        stringResource(if (hasOnboardingAccount) Res.string.continue_action else Res.string.skip)
+                    }
+
+                    OnboardingPage.FINISH -> {
+                        stringResource(Res.string.finish)
+                    }
                 },
             secondaryLabel = if (page == OnboardingPage.CRASH_REPORTS) stringResource(Res.string.no) else null,
             isWorking = isWorking,
@@ -252,6 +283,22 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
     val content = pageContent(pageIndex)
     val previousContent = if (pageIndex > 0) pageContent(pageIndex - 1) else null
 
+    if (signingInToYouTubeMusic) {
+        LoginDialog(
+            onDismissRequest = { signingInToYouTubeMusic = false },
+            onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+                AuthState.updateAuth(
+                    cookie,
+                    visitorData,
+                    dataSyncId,
+                    authUser,
+                    accountInfo = GlobalYouTubeRepository.instance.lastAccountInfo,
+                )
+                signingInToYouTubeMusic = false
+            },
+        )
+    }
+
     DesktopOnboardingCard(content, previousContent) { targetPage ->
         if (targetPage == OnboardingPage.LANGUAGE_LYRICS || targetPage == OnboardingPage.PLAYBACK) {
             OnboardingPreferences(
@@ -267,6 +314,14 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                             DesktopLocaleManager.apply(selected)
                         },
                     ),
+            )
+        }
+        if (targetPage == OnboardingPage.ACCOUNTS) {
+            OnboardingAccounts(
+                onConnectYouTubeMusic = { signingInToYouTubeMusic = true },
+                spotifyLogin = { busy, loginError, _, submit, dismiss ->
+                    SpotifyLoginDialog(busy, loginError != null, dismiss, submit)
+                },
             )
         }
         if (targetPage == OnboardingPage.FINISH) {

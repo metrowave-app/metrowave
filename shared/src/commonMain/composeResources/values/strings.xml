@@ -3381,6 +3381,14 @@
     <string name="onboarding_finish_title">You\u0027re all set</string>
     <!-- Translators: Supporting text beneath the finish option in the onboarding. -->
     <string name="onboarding_finish_description">Setup is complete. Start listening, or bring your account and data with you first.</string>
+    <!-- Translators: Title of the optional account step in the onboarding. -->
+    <string name="onboarding_accounts_title">Bring your music</string>
+    <!-- Translators: Body of the optional account step in the onboarding. -->
+    <string name="onboarding_accounts_description">Connect an account so Home and speed dial start with music you already love. You can also do this later in Settings.</string>
+    <!-- Translators: What connecting YouTube Music adds, in the onboarding. -->
+    <string name="onboarding_accounts_youtube_music">Your playlists, likes and recommendations</string>
+    <!-- Translators: What connecting Spotify adds, in the onboarding. -->
+    <string name="onboarding_accounts_spotify">Your top tracks, likes and playlists</string>
     <!-- Translators: Label for finish in the onboarding. -->
     <string name="finish">Finish</string>
     <!-- Translators: Imperative action label for restore backup in the onboarding. -->
@@ -5046,8 +5054,6 @@
     <!-- About screen -->
     <!-- Translators: Imperative action label for buy me a coffee in the About screen. -->
     <!-- Translators: Message explaining want to play their favorite song in the About screen. -->
-    <!-- Translators: Message explaining project stands with Palestine in the About screen. -->
-    <string name="stands_with_palestine">This project stands with Palestine</string>
     <!-- Translators: Snackbar shown after long-pressing a contributor in the About screen. -->
     <string name="about_play_favorite_song">Do you want to play their favorite song?</string>
     <!-- Translators: Label for about mini player follow artist in the mini player. -->

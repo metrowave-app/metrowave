@@ -208,6 +208,7 @@ fun LoginScreen(
     onNavigateBack: () -> Unit,
     onNavigateToTokenLogin: () -> Unit,
     isSwitchingChannel: Boolean = false,
+    restartAfterLogin: Boolean = !isSwitchingChannel,
 ) {
     BlockScreenshots()
 
@@ -293,7 +294,7 @@ fun LoginScreen(
                 clearFormData()
             }
 
-            if (isSwitchingChannel) {
+            if (!restartAfterLogin) {
                 onNavigateBack()
             } else {
                 val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)

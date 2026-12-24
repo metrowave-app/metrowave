@@ -65,6 +65,7 @@ import com.metrolist.shared.ui.onboarding.OnboardingContent as SharedOnboardingC
 internal fun OnboardingContent(
     content: OnboardingPageContent,
     preferences: @Composable (OnboardingPage) -> Unit,
+    accountConnections: @Composable () -> Unit,
     accounts: List<OnboardingAccount>,
     onLogin: () -> Unit,
     onRestore: () -> Unit,
@@ -102,6 +103,7 @@ internal fun OnboardingContent(
         },
         featureContent = { page ->
             if (page == OnboardingPage.LANGUAGE_LYRICS || page == OnboardingPage.PLAYBACK) preferences(page)
+            if (page == OnboardingPage.ACCOUNTS) accountConnections()
             EditorialFeature(page, accounts, onLogin, onRestore)
             if (content.isWorking) {
                 ContainedLoadingIndicator(Modifier.padding(top = 28.dp).size(48.dp))
@@ -130,6 +132,7 @@ private fun EditorialFeature(
 
         OnboardingPage.LANGUAGE_LYRICS,
         OnboardingPage.PLAYBACK,
+        OnboardingPage.ACCOUNTS,
         OnboardingPage.WELCOME,
         OnboardingPage.CRASH_REPORTS,
         OnboardingPage.NOTIFICATIONS,

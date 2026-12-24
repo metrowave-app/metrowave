@@ -34,10 +34,13 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.finish
 import com.metrolist.shared.generated.resources.log_in
 import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.no
+import com.metrolist.shared.generated.resources.onboarding_accounts_description
+import com.metrolist.shared.generated.resources.onboarding_accounts_title
 import com.metrolist.shared.generated.resources.onboarding_begin_setup
 import com.metrolist.shared.generated.resources.onboarding_crash_reports_description
 import com.metrolist.shared.generated.resources.onboarding_crash_reports_title
@@ -51,8 +54,11 @@ import com.metrolist.shared.generated.resources.onboarding_welcome_privacy_descr
 import com.metrolist.shared.generated.resources.privacy_policy
 import com.metrolist.shared.generated.resources.restore_from_backup
 import com.metrolist.shared.generated.resources.side_menu_welcome
+import com.metrolist.shared.generated.resources.skip
 import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.mobile.IosLoginScreen
+import com.metrolist.shared.ui.mobile.IosSpotifyLoginScreen
 import com.metrolist.shared.utils.isCrashReportingAvailable
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -63,13 +69,24 @@ internal fun IosOnboarding(onComplete: (sendCrashReports: Boolean, login: Boolea
         buildList {
             add(OnboardingPage.WELCOME)
             if (isCrashReportingAvailable()) add(OnboardingPage.CRASH_REPORTS)
+            add(OnboardingPage.ACCOUNTS)
             add(OnboardingPage.FINISH)
         }
     var pageIndex by rememberSaveable { mutableIntStateOf(0) }
     var consent by rememberSaveable { mutableStateOf(false) }
+    var signingInToYouTubeMusic by rememberSaveable { mutableStateOf(false) }
     val page = pages[pageIndex]
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        if (signingInToYouTubeMusic) {
+            IosLoginScreen(
+                isSwitchingChannel = false,
+                onBack = { signingInToYouTubeMusic = false },
+                onComplete = { signingInToYouTubeMusic = false },
+                onTokenLogin = { onComplete(consent, true, false) },
+            )
+            return@Surface
+        }
         OnboardingContent(
             content =
                 OnboardingPageContent(
@@ -79,6 +96,7 @@ internal fun IosOnboarding(onComplete: (sendCrashReports: Boolean, login: Boolea
                             when (page) {
                                 OnboardingPage.WELCOME -> Res.string.side_menu_welcome
                                 OnboardingPage.CRASH_REPORTS -> Res.string.onboarding_crash_reports_title
+                                OnboardingPage.ACCOUNTS -> Res.string.onboarding_accounts_title
                                 else -> Res.string.onboarding_finish_title
                             },
                         ),
@@ -87,6 +105,7 @@ internal fun IosOnboarding(onComplete: (sendCrashReports: Boolean, login: Boolea
                             when (page) {
                                 OnboardingPage.WELCOME -> Res.string.onboarding_welcome_privacy_description
                                 OnboardingPage.CRASH_REPORTS -> Res.string.onboarding_crash_reports_description
+                                OnboardingPage.ACCOUNTS -> Res.string.onboarding_accounts_description
                                 else -> Res.string.onboarding_finish_description
                             },
                         ),
@@ -94,6 +113,7 @@ internal fun IosOnboarding(onComplete: (sendCrashReports: Boolean, login: Boolea
                         when (page) {
                             OnboardingPage.WELCOME -> MetrolistIcons.Outlined.MusicNote
                             OnboardingPage.CRASH_REPORTS -> MetrolistIcons.Outlined.Security
+                            OnboardingPage.ACCOUNTS -> MetrolistIcons.Outlined.AccountCircle
                             else -> MetrolistIcons.Filled.Check
                         },
                     step = pageIndex + 1,
@@ -103,6 +123,7 @@ internal fun IosOnboarding(onComplete: (sendCrashReports: Boolean, login: Boolea
                             when (page) {
                                 OnboardingPage.WELCOME -> Res.string.onboarding_begin_setup
                                 OnboardingPage.CRASH_REPORTS -> Res.string.yes
+                                OnboardingPage.ACCOUNTS -> if (hasOnboardingAccount) Res.string.continue_action else Res.string.skip
                                 else -> Res.string.finish
                             },
                         ),
@@ -112,7 +133,7 @@ internal fun IosOnboarding(onComplete: (sendCrashReports: Boolean, login: Boolea
                     backLabel = stringResource(Res.string.back),
                     onPrimary = {
                         when (page) {
-                            OnboardingPage.WELCOME -> {
+                            OnboardingPage.WELCOME, OnboardingPage.ACCOUNTS -> {
                                 pageIndex++
                             }
 
@@ -147,6 +168,15 @@ internal fun IosOnboarding(onComplete: (sendCrashReports: Boolean, login: Boolea
             },
             featureContent = { featurePage ->
                 when (featurePage) {
+                    OnboardingPage.ACCOUNTS -> {
+                        OnboardingAccounts(
+                            onConnectYouTubeMusic = { signingInToYouTubeMusic = true },
+                            spotifyLogin = { busy, error, clear, submit, dismiss ->
+                                IosSpotifyLoginScreen(busy, error, clear, submit, dismiss)
+                            },
+                        )
+                    }
+
                     OnboardingPage.FINISH -> {
                         Column(
                             Modifier.fillMaxWidth().padding(top = 24.dp),

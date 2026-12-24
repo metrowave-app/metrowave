@@ -22,6 +22,8 @@ import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.locale.rememberAppLanguageChoices
+import com.metrolist.android.spotifyimport.SpotifyLoginScreen
+import com.metrolist.android.ui.screens.LoginScreen
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.brand_discord
@@ -30,6 +32,8 @@ import com.metrolist.shared.generated.resources.brand_lastfm
 import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.finish
 import com.metrolist.shared.generated.resources.no
+import com.metrolist.shared.generated.resources.onboarding_accounts_description
+import com.metrolist.shared.generated.resources.onboarding_accounts_title
 import com.metrolist.shared.generated.resources.onboarding_begin_setup
 import com.metrolist.shared.generated.resources.onboarding_continue_without_migration
 import com.metrolist.shared.generated.resources.onboarding_crash_reports_description
@@ -54,13 +58,16 @@ import com.metrolist.shared.generated.resources.onboarding_welcome_description
 import com.metrolist.shared.generated.resources.settings_localization
 import com.metrolist.shared.generated.resources.settings_playback
 import com.metrolist.shared.generated.resources.side_menu_welcome
+import com.metrolist.shared.generated.resources.skip
 import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import com.metrolist.shared.ui.onboarding.OnboardingAccounts
 import com.metrolist.shared.ui.onboarding.OnboardingPage
 import com.metrolist.shared.ui.onboarding.OnboardingPageContent
 import com.metrolist.shared.ui.onboarding.OnboardingPreferences
+import com.metrolist.shared.ui.onboarding.hasOnboardingAccount
 import com.metrolist.shared.ui.settings.SettingsHostChoice
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
@@ -92,6 +99,7 @@ internal fun OnboardingScreen(
                 add(OnboardingPage.NOTIFICATIONS)
                 add(OnboardingPage.LANGUAGE_LYRICS)
                 add(OnboardingPage.PLAYBACK)
+                add(OnboardingPage.ACCOUNTS)
                 add(OnboardingPage.FINISH)
             }
         }
@@ -99,6 +107,7 @@ internal fun OnboardingScreen(
     var sendCrashReports by rememberSaveable { mutableStateOf(false) }
     var startingFresh by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
+    var signingInToYouTubeMusic by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val migrationInProgress by migration.operationInProgress.collectAsState()
     val migrationResult by migration.operationResult.collectAsState()
@@ -179,6 +188,7 @@ internal fun OnboardingScreen(
                     OnboardingPage.NOTIFICATIONS -> MetrolistIcons.Outlined.NotificationsNone
                     OnboardingPage.LANGUAGE_LYRICS -> MetrolistIcons.Outlined.Language
                     OnboardingPage.PLAYBACK -> MetrolistIcons.Outlined.PlayArrow
+                    OnboardingPage.ACCOUNTS -> MetrolistIcons.Outlined.AccountCircle
                     OnboardingPage.FINISH -> MetrolistIcons.Filled.Check
                 },
             step = index + 1,
@@ -209,6 +219,10 @@ internal fun OnboardingScreen(
                         stringResource(Res.string.continue_action)
                     }
 
+                    OnboardingPage.ACCOUNTS -> {
+                        stringResource(if (hasOnboardingAccount) Res.string.continue_action else Res.string.skip)
+                    }
+
                     OnboardingPage.FINISH -> {
                         stringResource(Res.string.finish)
                     }
@@ -235,7 +249,7 @@ internal fun OnboardingScreen(
                         stringResource(Res.string.no)
                     }
 
-                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> {
+                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK, OnboardingPage.ACCOUNTS -> {
                         null
                     }
 
@@ -274,7 +288,7 @@ internal fun OnboardingScreen(
                         }
                     }
 
-                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> {
+                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK, OnboardingPage.ACCOUNTS -> {
                         nextPage()
                     }
 
@@ -324,7 +338,7 @@ internal fun OnboardingScreen(
                         )
                     }
 
-                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> {
+                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK, OnboardingPage.ACCOUNTS -> {
                         null
                     }
 
@@ -349,6 +363,15 @@ internal fun OnboardingScreen(
     val previousContent = if (safePageIndex > 0) pageContent(safePageIndex - 1) else null
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        if (signingInToYouTubeMusic) {
+            BackHandler { signingInToYouTubeMusic = false }
+            LoginScreen(
+                onNavigateBack = { signingInToYouTubeMusic = false },
+                onNavigateToTokenLogin = { onComplete(sendCrashReports, OnboardingDestination.LOGIN) },
+                restartAfterLogin = false,
+            )
+            return@Surface
+        }
         OnboardingContent(
             content = content,
             previousContent = previousContent,
@@ -367,6 +390,14 @@ internal fun OnboardingScreen(
                                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) context.findActivity()?.recreate()
                             },
                         ),
+                )
+            },
+            accountConnections = {
+                OnboardingAccounts(
+                    onConnectYouTubeMusic = { signingInToYouTubeMusic = true },
+                    spotifyLogin = { busy, loginError, clear, submit, dismiss ->
+                        SpotifyLoginScreen(busy, loginError, clear, submit, dismiss)
+                    },
                 )
             },
             accounts =
@@ -392,6 +423,7 @@ private fun OnboardingPage.title(): String =
             OnboardingPage.NOTIFICATIONS -> Res.string.onboarding_notifications_title
             OnboardingPage.LANGUAGE_LYRICS -> Res.string.settings_localization
             OnboardingPage.PLAYBACK -> Res.string.settings_playback
+            OnboardingPage.ACCOUNTS -> Res.string.onboarding_accounts_title
             OnboardingPage.FINISH -> Res.string.onboarding_finish_title
         },
     )
@@ -407,6 +439,7 @@ private fun OnboardingPage.description(): String =
             OnboardingPage.NOTIFICATIONS -> Res.string.onboarding_notifications_description
             OnboardingPage.LANGUAGE_LYRICS -> Res.string.onboarding_language_lyrics_description
             OnboardingPage.PLAYBACK -> Res.string.onboarding_playback_description
+            OnboardingPage.ACCOUNTS -> Res.string.onboarding_accounts_description
             OnboardingPage.FINISH -> Res.string.onboarding_finish_description
         },
     )
