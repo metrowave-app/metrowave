@@ -75,6 +75,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okio.Path.Companion.toOkioPath
@@ -96,6 +98,7 @@ import java.io.IOException
 import java.lang.reflect.Proxy
 import java.nio.file.Files
 import kotlin.random.Random
+import kotlin.time.Clock
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33])
@@ -851,6 +854,19 @@ class AutomotiveBrowseTest {
             val items = library().children(AutomotiveMediaIds.HOME, 0, 100)
             assertEquals(listOf(AutomotiveMediaIds.album("MPREb_album"), AutomotiveMediaIds.artist("UC_artist")), items.map { it.mediaId })
             assertTrue(items.all { it.mediaMetadata.isBrowsable == true })
+        }
+
+    @Test
+    fun homeShowsTheListenersOwnSongsBeforeCatalogRecommendations() =
+        runBlocking {
+            val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+            database.dao().insert(Event(songId = "song", timestamp = now, playTime = 200_000))
+
+            for (connected in listOf(true, false)) {
+                val library = AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { connected })
+                val items = library.children(AutomotiveMediaIds.HOME, 0, 100)
+                assertEquals(listOf("song"), items.map { AutomotiveMediaIds.songId(it.mediaId) })
+            }
         }
 
     @Test

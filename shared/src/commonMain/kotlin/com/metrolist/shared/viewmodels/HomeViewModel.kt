@@ -18,6 +18,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.forgotten_favorites
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.playlists
+import com.metrolist.shared.generated.resources.quick_picks
 import com.metrolist.shared.generated.resources.this_time_last_year
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -36,8 +37,8 @@ import com.metrolist.shared.model.UserPlaylist
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.canonicalHomeItemId
-import com.metrolist.shared.model.catalogSource
 import com.metrolist.shared.model.filterPodcastChips
+import com.metrolist.shared.model.includes
 import com.metrolist.shared.model.isLibrarySection
 import com.metrolist.shared.model.isNonMusicalVideo
 import com.metrolist.shared.model.isPodcast
@@ -78,7 +79,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
@@ -101,6 +107,9 @@ private const val HOME_LOG_TAG = "HomeViewModel"
 
 private const val HOME_SNAPSHOT_SECTIONS = 8
 private const val HOME_SNAPSHOT_ITEMS = 24
+
+private const val SIMILAR_SEEDS = 3
+private const val SIMILAR_SONGS = 30
 
 private const val YEAR_AGO_MS = 365L * 24 * 60 * 60 * 1000
 private const val YEAR_AGO_SPREAD_MS = 15L * 24 * 60 * 60 * 1000
@@ -228,88 +237,46 @@ class HomeViewModel(
     private val integrationRefresh = MutableStateFlow(0)
     private val personalHome = GlobalYouTube.usesSoundCloud
 
-    private val catalog = snapshotFlow { Settings.shared.mobileMusicSearchSource.catalogSource }
+    private val online = PlaybackNetworkStateStore.state.map { it.connected }.distinctUntilChanged()
+    private val catalog = snapshotFlow { Settings.shared.mobileMusicSearchSource }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val integrationHomeSections =
         combine(
             snapshotFlow {
-                val source = Settings.shared.mobileMusicSearchSource.catalogSource
+                val source = Settings.shared.mobileMusicSearchSource
                 ProviderHomeAccount(
                     source = source,
                     spotifyGeneration =
-                        if (source == MusicSearchSource.SPOTIFY && Settings.shared.spotifyHomeEnabled &&
+                        if (source.includes(MusicSearchSource.SPOTIFY) && Settings.shared.spotifyHomeEnabled &&
                             Settings.shared.spotifySession.isNotBlank()
                         ) {
                             spotifyAccount.generation
                         } else {
                             null
                         },
-                    soundCloudToken = if (source == MusicSearchSource.SOUNDCLOUD) Settings.shared.soundCloudSession else null,
-                    soundCloudRevision = if (source == MusicSearchSource.SOUNDCLOUD) SoundCloudAccount.libraryRevision else 0L,
+                    soundCloudToken = if (source.includes(MusicSearchSource.SOUNDCLOUD)) Settings.shared.soundCloudSession else null,
+                    soundCloudRevision = if (source.includes(MusicSearchSource.SOUNDCLOUD)) SoundCloudAccount.libraryRevision else 0L,
                 )
             },
             GlobalYouTube.innerTube.sessionFlow
                 .map(InnerTube.SessionSnapshot::homeSessionIdentity)
                 .distinctUntilChanged(),
-            PlaybackNetworkStateStore.state.map { it.connected }.distinctUntilChanged(),
+            online,
             integrationRefresh,
         ) { account, _, connected, _ -> account to connected }
             .transformLatest { (account, connected) ->
                 emit(account.source to emptyList<HomeSection>())
                 if (!personalHome || !connected) return@transformLatest
-                val repository = GlobalYouTubeRepository.instance
                 val sections =
                     supervisorScope {
-                        val loaders: List<suspend () -> HomeSection?> =
-                            when (account.source) {
-                                MusicSearchSource.SPOTIFY -> {
-                                    if (account.spotifyGeneration == null) {
-                                        emptyList()
-                                    } else {
-                                        listOf(repository::spotifyHomeSection, repository::spotifyLikedHomeSection)
-                                    }
-                                }
-
-                                MusicSearchSource.YOUTUBE_MUSIC -> {
-                                    listOf(
-                                        repository::youtubeLikedHomeSection,
-                                        {
-                                            val playlists = repository.youtubeAccountPlaylists().take(20)
-                                            playlists.takeIf { it.isNotEmpty() }?.let {
-                                                HomeSection(getString(Res.string.playlists), it, isPersonal = true)
-                                            }
-                                        },
-                                    )
-                                }
-
-                                MusicSearchSource.SOUNDCLOUD -> {
-                                    val token = account.soundCloudToken.orEmpty()
-                                    if (token.isBlank()) {
-                                        emptyList()
-                                    } else {
-                                        listOf(
-                                            {
-                                                val songs = SoundCloudAccount.likedTracks(token)
-                                                songs.takeIf { it.isNotEmpty() }?.let {
-                                                    HomeSection(getString(Res.string.liked_songs), it, isPersonal = true)
-                                                }
-                                            },
-                                            {
-                                                val playlists = SoundCloudAccount.playlists(token).mapNotNull { it.item }.take(20)
-                                                playlists.takeIf { it.isNotEmpty() }?.let {
-                                                    HomeSection(getString(Res.string.playlists), it, isPersonal = true)
-                                                }
-                                            },
-                                        )
-                                    }
-                                }
-
-                                MusicSearchSource.AUTO -> {
-                                    emptyList()
-                                }
-                            }
-                        loaders.map { load -> async { loadIntegrationHomeSection(load) } }.mapNotNull { it.await() }
+                        accountShelfLoaders(
+                            repository = GlobalYouTubeRepository.instance,
+                            source = account.source,
+                            soundCloudToken = account.soundCloudToken,
+                            spotify = account.spotifyGeneration != null,
+                        ).map { load -> async { loadHomeRequest(load) } }
+                            .mapNotNull { it.await() }
                     }
                 emit(account.source to sections)
             }
@@ -322,7 +289,7 @@ class HomeViewModel(
         val soundCloudRevision: Long,
     )
 
-    private suspend fun loadIntegrationHomeSection(load: suspend () -> HomeSection?): HomeSection? =
+    private suspend fun <T : Any> loadHomeRequest(load: suspend () -> T?): T? =
         withTimeoutOrNull(20_000) {
             try {
                 homeRequestResult(load).getOrNull()
@@ -346,23 +313,129 @@ class HomeViewModel(
             )
         }
 
+    private val listeningHabits =
+        combine(database.recentSongPlays(), SongLikeState.likedSongsFlow, database::listeningHabitSongs)
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+            .shareIn(scope, SharingStarted.Lazily, replay = 1)
+
+    @Volatile private var similarSongsBySeed: Map<String, List<SongItem>> = emptyMap()
+
+    // Radio of the listener's strongest songs, so suggestions follow their taste rather than a chart.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val similarSongs =
+        combine(catalog, listeningHabits, SongLikeState.likedSongsFlow, online) { source, habits, likes, connected ->
+            if (!personalHome || !connected || source == MusicSearchSource.SPOTIFY) return@combine emptyList<String>()
+            (habits.map { (song, _) -> song } + likes)
+                .filter { !it.isLocal && belongsToCatalog(it, source, emptySet()) }
+                .distinctBy { song -> song.artists.firstOrNull()?.name ?: song.id }
+                .take(SIMILAR_SEEDS)
+                .map(SongItem::id)
+        }.distinctUntilChanged()
+            .transformLatest { seeds ->
+                fun loaded() = interleave(seeds.map { similarSongsBySeed[it].orEmpty() }).distinctBy(SongItem::id).take(SIMILAR_SONGS)
+                emit(loaded())
+                val missing = seeds.filterNot(similarSongsBySeed::containsKey)
+                if (missing.isEmpty()) return@transformLatest
+                val songs =
+                    supervisorScope {
+                        missing
+                            .map { seed ->
+                                async {
+                                    loadHomeRequest { GlobalYouTubeRepository.instance.startRadio(seed) }
+                                        ?.filterNot { it.id == seed || it.isNonMusicalVideo }
+                                        ?.let { seed to it }
+                                }
+                            }.mapNotNull { it.await() }
+                    }
+                similarSongsBySeed = similarSongsBySeed.filterKeys(seeds::contains) + songs
+                emit(loaded())
+            }
+
+    @Volatile private var discoveryByProvider: Map<DiscoveryKey, List<HomeSection>> = emptyMap()
+
+    // What each catalog offers everyone. It gives a new listener songs to start with before there is any history.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val discoveryHomeSections =
+        combine(
+            catalog,
+            GlobalYouTube.innerTube.sessionFlow
+                .map { session -> session.cookie to session.dataSyncId }
+                .distinctUntilChanged(),
+            online,
+            integrationRefresh,
+        ) { source, account, connected, _ -> Triple(source, account.hashCode(), connected) }
+            .flatMapLatest { (source, account, connected) ->
+                val keys =
+                    listOf(MusicSearchSource.YOUTUBE_MUSIC, MusicSearchSource.SOUNDCLOUD)
+                        .filter { personalHome && source != MusicSearchSource.SPOTIFY && source.includes(it) }
+                        .map { DiscoveryKey(it, account) }
+                if (keys.isEmpty()) return@flatMapLatest flowOf(DiscoveryState(source))
+                combine(keys.map { discoveryFlow(it, connected) }) { providers ->
+                    DiscoveryState(
+                        source = source,
+                        sections = interleave(providers.map { it.sections }),
+                        isLoading = providers.any { it.isLoading },
+                    )
+                }
+            }
+
+    private fun discoveryFlow(
+        key: DiscoveryKey,
+        connected: Boolean,
+    ) = flow {
+        val previous = discoveryByProvider[key].orEmpty()
+        emit(DiscoveryState(key.provider, previous, isLoading = connected))
+        if (!connected) return@flow
+        val sections =
+            loadHomeRequest {
+                val repository = GlobalYouTubeRepository.instance
+                if (key.provider == MusicSearchSource.YOUTUBE_MUSIC) {
+                    repository.youtubeDiscoverySections()
+                } else {
+                    repository.getHomePageData().sections
+                }
+            }?.takeIf { it.isNotEmpty() }
+        if (sections != null) discoveryByProvider = discoveryByProvider.filterKeys { it.provider != key.provider } + (key to sections)
+        emit(DiscoveryState(key.provider, sections ?: previous))
+    }
+
+    private data class DiscoveryKey(
+        val provider: MusicSearchSource,
+        val account: Int,
+    )
+
+    private data class DiscoveryState(
+        val source: MusicSearchSource,
+        val sections: List<HomeSection> = emptyList(),
+        val isLoading: Boolean = false,
+    )
+
     private val personalHomeState =
         combine(
             catalog,
-            database.dao().recentlyPlayedSongs(100),
+            combine(database.dao().recentlyPlayedSongs(100), listeningHabits, similarSongs, ::Triple),
             SongLikeState.likedSongsFlow,
-            integrationHomeSections,
+            combine(integrationHomeSections, discoveryHomeSections, ::Pair),
             historyShelves,
-        ) { source, recent, likes, providerSections, (yearAgo, forgotten) ->
+        ) { source, (recent, habits, similar), likes, (providerSections, discovery), (yearAgo, forgotten) ->
             val accountShelves = providerSections.second.takeIf { providerSections.first == source }.orEmpty()
-            val spotifySongIds = accountShelves.flatMap(HomeSection::items).filterIsInstance<SongItem>().mapTo(mutableSetOf(), SongItem::id)
+            val spotifySongIds =
+                if (source == MusicSearchSource.SPOTIFY) {
+                    accountShelves.flatMap(HomeSection::items).filterIsInstance<SongItem>().mapTo(mutableSetOf(), SongItem::id)
+                } else {
+                    emptySet()
+                }
             val recentSongs = recent.map { it.toSongItem() }.filter { belongsToCatalog(it, source, spotifySongIds) }.take(20)
+            val habitSongs = habits.filter { (song, _) -> belongsToCatalog(song, source, spotifySongIds) }
+            val knownIds = (recentSongs + habitSongs.map { (song, _) -> song }).mapTo(mutableSetOf(), SongItem::id)
+            val newSongs = similar.filter { it.id !in knownIds && belongsToCatalog(it, source, spotifySongIds) }
             val accountLikedIds = accountShelves.flatMap(HomeSection::items).mapTo(mutableSetOf(), YTItem::id)
             val localLikes =
                 likes
                     .filter { it.id !in accountLikedIds && belongsToCatalog(it, source, spotifySongIds) }
                     .take(20)
-            val shelves =
+            val libraryShelves =
                 accountShelves +
                     listOfNotNull(
                         localLikes.takeIf { it.isNotEmpty() }?.let {
@@ -376,7 +449,28 @@ class HomeViewModel(
                         val songs = history.map { it.toSongItem() }.filter { belongsToCatalog(it, source, spotifySongIds) }.take(20)
                         songs.takeIf { it.isNotEmpty() }?.let { HomeSection(getString(title), it, isPersonal = true) }
                     }
-            PersonalHomeState(source, recentSongs, shelves, spotifySongIds)
+            val similarShelf =
+                newSongs.takeIf { it.isNotEmpty() }?.let { HomeSection(getString(Res.string.quick_picks), it, isPersonal = true) }
+            val discoveryShelves = discovery.sections.takeIf { discovery.source == source }.orEmpty()
+            val libraryItems = libraryShelves.map(HomeSection::items)
+            PersonalHomeState(
+                source = source,
+                recent = recentSongs,
+                sections = mergeShelvesByTitle(listOfNotNull(similarShelf) + libraryShelves + discoveryShelves),
+                spotifySongIds = spotifySongIds,
+                speedDial =
+                    smartSpeedDialRecommendations(
+                        habits = habitSongs.map { (song, _) -> song },
+                        collections = habitCollections(habitSongs) + interleave(libraryItems).filterNot { it is SongItem },
+                        fresh =
+                            listOf(
+                                newSongs,
+                                interleave(libraryItems).filterIsInstance<SongItem>(),
+                                interleave(discoveryShelves.map(HomeSection::items)),
+                            ),
+                    ).filterNot { it.isPodcast || (it is SongItem && it.isNonMusicalVideo) },
+                isLoading = discovery.isLoading,
+            )
         }
 
     val uiState: StateFlow<HomeUiState> =
@@ -396,18 +490,14 @@ class HomeViewModel(
                         state.speedDialItems.filter {
                             it.id in state.speedDialPinnedIds && belongsToCatalog(it, personal.source, personal.spotifySongIds)
                         }
-                    val recommendations =
-                        speedDialRecommendations(
-                            quickPicks = emptyList(),
-                            otherShelves = listOf(personal.recent) + personal.sections.map(HomeSection::items),
-                            localFallback = emptyList(),
-                        ).filterNot { it.isPodcast || (it is SongItem && it.isNonMusicalVideo) }
                     state.copy(
+                        // The first launch has nothing of its own to show until a catalog answers.
+                        isLoading = state.isLoading || (personal.isLoading && personal.sections.isEmpty() && personal.recent.isEmpty()),
                         data = personal.sections,
                         discoverySections = emptyList(),
                         sections = personal.sections,
                         recentlyPlayed = personal.recent,
-                        speedDialItems = mergeSpeedDialItems(pinned, recommendations),
+                        speedDialItems = mergeSpeedDialItems(pinned, personal.speedDial),
                         speedDialPinnedIds = pinned.map(YTItem::id),
                         chips = emptyList(),
                         chipFeeds = emptyList(),
@@ -442,6 +532,8 @@ class HomeViewModel(
         val recent: List<SongItem>,
         val sections: List<HomeSection>,
         val spotifySongIds: Set<String>,
+        val speedDial: List<YTItem>,
+        val isLoading: Boolean,
     )
 
     @Volatile private var cachedAllContent: HomeUiState? = null
@@ -1769,7 +1861,7 @@ internal fun belongsToCatalog(
     source: MusicSearchSource,
     spotifySongIds: Set<String>,
 ): Boolean =
-    when (source.catalogSource) {
+    when (source) {
         MusicSearchSource.SOUNDCLOUD -> {
             soundCloudUrl(item.id) != null
         }
@@ -1789,9 +1881,19 @@ internal fun belongsToCatalog(
         }
 
         MusicSearchSource.AUTO -> {
-            false
+            true
         }
     }
+
+/** Joins shelves that several accounts deliver under the same name, such as Playlists. */
+internal fun mergeShelvesByTitle(sections: List<HomeSection>): List<HomeSection> =
+    sections
+        .groupBy { Triple(it.title.trim().lowercase(), it.browseId, it.params) }
+        .values
+        .map { shelves ->
+            shelves.singleOrNull()
+                ?: shelves.first().copy(items = interleave(shelves.map(HomeSection::items)).distinctBy(::canonicalHomeItemId))
+        }
 
 private fun currentHomeCacheSessionKey(): String =
     if (GlobalYouTube.usesSoundCloud) "personal-library-v1" else GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey()

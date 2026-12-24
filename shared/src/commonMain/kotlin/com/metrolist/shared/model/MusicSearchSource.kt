@@ -7,5 +7,4 @@ enum class MusicSearchSource {
     SOUNDCLOUD,
 }
 
-val MusicSearchSource.catalogSource: MusicSearchSource
-    get() = if (this == MusicSearchSource.AUTO) MusicSearchSource.SOUNDCLOUD else this
+fun MusicSearchSource.includes(provider: MusicSearchSource): Boolean = this == MusicSearchSource.AUTO || this == provider

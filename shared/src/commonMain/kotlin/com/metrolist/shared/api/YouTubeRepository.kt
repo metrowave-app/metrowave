@@ -91,6 +91,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isEditablePlaylistId
 import com.metrolist.shared.model.isLiveType
+import com.metrolist.shared.model.isNonMusicalVideo
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.parseDisplayCount
@@ -545,6 +546,31 @@ class YouTubeRepository(
     ): HomePageData =
         soundCloud?.let { if (browseId == "FEmusic_home") it.home().filterSoundCloudHome() else HomePageData() }
             ?: browseOperations.getHomePageData(params, browseId, setLogin)
+
+    /** YouTube Music's own Home, which also answers signed-out visitors. Holds only items this build can open. */
+    internal suspend fun youtubeDiscoverySections(): List<HomeSection> =
+        browseOperations
+            .getHomePageData()
+            .sections
+            .map { section ->
+                val items =
+                    section.items.filter { item ->
+                        !item.isPodcast &&
+                            when (item) {
+                                is SongItem -> !item.isNonMusicalVideo
+                                is AlbumItem, is ArtistItem, is PlaylistItem -> true
+                                else -> false
+                            }
+                    }
+                // YouTube browse pages are unavailable next to the SoundCloud catalog, so shelves do not link to them.
+                section.copy(
+                    items = BlockedContent.filterItems(items),
+                    browseId = null,
+                    params = null,
+                    continuation = null,
+                    headerBrowseId = null,
+                )
+            }.filter { it.items.isNotEmpty() && it.title.isNotBlank() }
 
     internal fun browseUsesLogin(browseId: String?): Boolean =
         !usesSoundCloud &&

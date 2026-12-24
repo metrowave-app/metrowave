@@ -173,7 +173,6 @@ import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.model.catalogSource
 import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playback.LocalPlayerSession
@@ -384,7 +383,7 @@ fun MobileApp(
         )
     }
     val homeViewModel = remember(database, scope) { HomeViewModel(database, scope, likedSongsName = likedSongsName) }
-    val musicSearchSource = Settings.shared.mobileMusicSearchSource.catalogSource
+    val musicSearchSource = Settings.shared.mobileMusicSearchSource
     val searchViewModel = remember(scope) { SearchViewModel(scope, initialSource = musicSearchSource) }
     val libraryViewModel = remember(database, scope) { LibraryViewModel(scope, database) }
     val lyricsRepository = remember { KoinPlatform.getKoin().get<LyricsRepository>() }

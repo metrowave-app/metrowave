@@ -131,11 +131,17 @@ class SearchViewModel(
                 MusicSearchSource.SPOTIFY
         }
 
+        val catalogs =
+            if (repository.sessionSnapshot().cookie.isNullOrBlank()) {
+                listOf(MusicSearchSource.SOUNDCLOUD, MusicSearchSource.YOUTUBE_MUSIC)
+            } else {
+                listOf(MusicSearchSource.YOUTUBE_MUSIC, MusicSearchSource.SOUNDCLOUD)
+            }
         val providers =
             if (Settings.shared.spotifySearchEnabled && Settings.shared.spotifySession.isNotBlank()) {
-                listOf(MusicSearchSource.SPOTIFY, MusicSearchSource.SOUNDCLOUD, MusicSearchSource.YOUTUBE_MUSIC)
+                listOf(MusicSearchSource.SPOTIFY) + catalogs
             } else {
-                listOf(MusicSearchSource.SOUNDCLOUD, MusicSearchSource.YOUTUBE_MUSIC, MusicSearchSource.SPOTIFY)
+                catalogs + MusicSearchSource.SPOTIFY
             }
         var offlineResult: Pair<SearchSummaryPage, MusicSearchSource>? = null
         var emptyResult: Pair<SearchSummaryPage, MusicSearchSource>? = null

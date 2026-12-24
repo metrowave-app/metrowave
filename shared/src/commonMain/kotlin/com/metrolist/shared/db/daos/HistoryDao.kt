@@ -28,6 +28,13 @@ import com.metrolist.shared.db.entities.Song
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDateTime
 
+data class SongPlay(
+    val songId: String,
+    val playedAt: Long,
+    val playTime: Long,
+    val playTimeKnown: Boolean,
+)
+
 @Dao
 interface HistoryDao {
     @Query("SELECT encodedValue FROM history_stat_exclusion WHERE kind = 'prepared' AND value = 'scope'")
@@ -113,6 +120,15 @@ interface HistoryDao {
             ") AS played ON played.songId = song.id ORDER BY played.lastPlayed DESC, song.id LIMIT :limit",
     )
     fun recentlyPlayedSongs(limit: Int): Flow<List<Song>>
+
+    @Query(
+        "SELECT songId, timestamp AS playedAt, playTime, playTimeKnown FROM event " +
+            "WHERE timestamp >= :since ORDER BY timestamp DESC LIMIT :limit",
+    )
+    fun songPlaysSince(
+        since: Long,
+        limit: Int,
+    ): Flow<List<SongPlay>>
 
     @Transaction
     @Query("DELETE FROM search_history")

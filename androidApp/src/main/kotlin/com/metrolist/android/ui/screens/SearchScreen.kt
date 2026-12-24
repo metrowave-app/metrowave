@@ -144,7 +144,6 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.model.catalogSource
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.providersync.ProviderSync
 import com.metrolist.shared.providersync.SyncProvider
@@ -251,7 +250,7 @@ fun SearchScreen(
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isTv = LocalIsTv.current
-    val musicSearchSource = Settings.shared.mobileMusicSearchSource.catalogSource
+    val musicSearchSource = Settings.shared.mobileMusicSearchSource
     val isAutomotive = remember(context) { context.isAndroidAutomotive() }
     LaunchedEffect(searchViewModel, musicSearchSource, isTv, isAutomotive) {
         if (!isTv && !isAutomotive) searchViewModel.shared.selectSource(musicSearchSource)

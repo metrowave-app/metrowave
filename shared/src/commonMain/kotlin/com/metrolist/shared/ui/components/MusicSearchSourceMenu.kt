@@ -38,7 +38,6 @@ import com.metrolist.shared.generated.resources.integrations
 import com.metrolist.shared.generated.resources.music_search_source_soundcloud
 import com.metrolist.shared.generated.resources.soundcloud_account
 import com.metrolist.shared.model.MusicSearchSource
-import com.metrolist.shared.model.catalogSource
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import org.jetbrains.compose.resources.stringResource
@@ -75,13 +74,13 @@ fun MusicSearchSourceMenu(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    selected.catalogSource.icon,
-                    contentDescription = if (compact) stringResource(selected.catalogSource.labelResource) else null,
+                    selected.icon,
+                    contentDescription = if (compact) stringResource(selected.labelResource) else null,
                     modifier = Modifier.size(18.dp),
                 )
                 if (!compact) {
                     Text(
-                        text = stringResource(selected.catalogSource.labelResource),
+                        text = stringResource(selected.labelResource),
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -100,8 +99,8 @@ fun MusicSearchSourceMenu(
             onDismissRequest = { expanded = false },
             modifier = Modifier.widthIn(min = 192.dp),
         ) {
-            MusicSearchSource.entries.filter { it != MusicSearchSource.AUTO }.forEach { source ->
-                val active = source == selected.catalogSource
+            MusicSearchSource.entries.forEach { source ->
+                val active = source == selected
                 DropdownMenuItem(
                     text = {
                         Text(

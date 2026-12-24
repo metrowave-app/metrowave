@@ -211,6 +211,8 @@ Android voice playlist requests skip unavailable or blocked songs and page until
 
 System media controls place Like beside Previous and Repeat beside Next. Repeat cycles off, all and one. Shuffle follows Repeat in overflow and Android Auto actions.
 
+Android Auto's Home is the listener's own mix: the habits behind Speed Dial, liked songs, and the likes and playlists of connected YouTube Music, SoundCloud and Spotify accounts. Each account has eight seconds to answer, and one that fails is left out. Catalog selections appear only while that mix is empty. Offline, Home uses what is on the device and loads the accounts once the network returns.
+
 Verify Android Auto changes on a head unit or the Desktop Head Unit.
 
 ## Account
@@ -228,6 +230,10 @@ Debug and release builds use the same TLS-only Android network security configur
 ## Home, search and history
 
 When no Home chip is selected, the main feed and its Moods and genres fallback load first. The end-of-list trigger then appends a random unused chip page and its continuations. Only one page request runs at a time. Shelves with the same title or browse ID stay when their items differ; only identical canonical item sets are skipped. Appended shelves keep their chip identity, More parameters and cursors. Failures keep the chip and cursor for Retry. Selecting a chip or refreshing clears appended feeds. Desktop filters appended shelves to exclude library and local sections and library browse links.
+
+The provider menu starts on **Automatic**, which combines YouTube Music, SoundCloud and Spotify on Home and in search. Search asks YouTube Music first when that account is signed in and SoundCloud first otherwise. Choosing one provider limits both to it.
+
+Speed Dial mixes the songs a listener returns to, the artists and albums behind them, and music they have not played. Plays from the last 90 days count, halving every 14 days; plays near the current hour and liked songs count more, and quick skips count against a song. One artist fills at most three of the first tiles. **Quick picks** comes from the radio of the listener's strongest songs. Pins stay first. A new listener gets each catalog's Home until there is history.
 
 Speed Dial tiles resolve song titles through `SongMetadataState`, so metadata edits show without a refresh. Forgotten favorites uses the standard single-row artwork cards; Quick picks uses its compact song grid.
 
@@ -294,6 +300,10 @@ To unlock Devtools, open Settings, About and tap the logo three times. Devtools 
 The shared playback log keeps the latest 500 events in a ring buffer. Recording assigns an ID and timestamp without copying the log. Export reads a snapshot; the visible log refreshes at most four times per second. Clearing keeps event IDs increasing.
 
 Android, desktop and iOS use the shared settings registry. The settings shell owns navigation for registered pages, including platform-rendered ones, which reuse its title and Back action. At 840 dp and wider, category selection and search replace the detail pane, and nested pages show Back inside it. Search and reopening restore a page's registered parent path. Hosts mark external actions explicitly. Only a visible collapsing toolbar attaches its own nested-scroll connection. Custom pages register localized action labels in `SettingsPageRegistration.searchTerms` so search can find them.
+
+Setup ends with an optional step for connecting YouTube Music and Spotify. Skipping it changes nothing, and both stay available in Integrations.
+
+Every launch checks for updates while update checks are on; Android and desktop repeat the check hourly while open. Prerelease builds are offered newer prereleases. Stable builds on Android and iOS are offered only stable versions.
 
 Search highlights pair `primaryContainer` with `onPrimaryContainer` for row text and icons. Foreground colors animate with the highlight background and retain disabled opacity.
 
@@ -422,6 +432,10 @@ With a SoundCloud account connected, Subscribe on a SoundCloud profile follows i
 ### SoundCloud client ID
 
 SoundCloud requests use the public client ID of its website. When SoundCloud rotates it, a request that fails with HTTP 401 looks up the current ID and retries once. A failed SoundCloud track does not count toward the YouTube extraction cooldown.
+
+### YouTube warm-up
+
+Unless the provider is SoundCloud or Spotify only, startup fetches visitor data and prepares the YouTube player config after the first frame, so the first YouTube song does not wait for them.
 
 ### Region-restricted SoundCloud tracks
 

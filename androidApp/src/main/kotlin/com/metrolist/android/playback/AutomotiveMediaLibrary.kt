@@ -41,6 +41,9 @@ import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.libraryArtwork
+import com.metrolist.shared.viewmodels.personalMix
+import com.metrolist.shared.viewmodels.starterMix
+import com.metrolist.shared.viewmodels.youtubeAccountPlaylistFolders
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -411,7 +414,19 @@ internal class AutomotiveMediaLibrary(
     private var homeLoadedAtMs = 0L
 
     private fun currentHomeIdentity() =
-        listOf(Settings.shared.dataSyncId, Settings.shared.innerTubeCookie, Settings.shared.contentLanguage, Settings.shared.contentCountry)
+        listOf(
+            Settings.shared.dataSyncId,
+            Settings.shared.innerTubeCookie,
+            Settings.shared.contentLanguage,
+            Settings.shared.contentCountry,
+            // Only connecting or disconnecting matters here, because a session can be renewed during a drive.
+            Settings.shared.soundCloudSession
+                .isNotBlank()
+                .toString(),
+            Settings.shared.spotifySession
+                .isNotBlank()
+                .toString(),
+        )
 
     private suspend fun homeChildren(): List<MediaItem> =
         homeLock.withLock {
@@ -421,18 +436,18 @@ internal class AutomotiveMediaLibrary(
                 homeItems = emptyList()
                 homeLoadedAtMs = 0L
             }
-            if (isNetworkConnected() && (homeItems.isEmpty() || nowMs() - homeLoadedAtMs >= SEARCH_CACHE_TTL_MS)) {
+            val connected = isNetworkConnected()
+            if (homeItems.isEmpty() || (connected && nowMs() - homeLoadedAtMs >= SEARCH_CACHE_TTL_MS)) {
                 try {
+                    // A catalog's own selection only stands in until the listener has music of their own.
                     val items =
-                        repository
-                            .getHomePageData()
-                            .sections
-                            .flatMap { it.items }
-                            .distinctBy { it.id }
+                        personalMix(database, repository, connected)
+                            .ifEmpty { if (connected) starterMix(repository) else emptyList() }
                     if (identity != currentHomeIdentity()) return@withLock emptyList()
                     if (items.isNotEmpty()) {
                         homeItems = items
-                        homeLoadedAtMs = nowMs()
+                        // Offline the mix lacks the accounts, so it is loaded again once the network returns.
+                        homeLoadedAtMs = if (connected) nowMs() else Long.MIN_VALUE / 2
                     }
                 } catch (error: CancellationException) {
                     throw error
@@ -684,9 +699,8 @@ internal class AutomotiveMediaLibrary(
 
     private suspend fun youtubePlaylistFolders(): List<MediaItem> {
         if (isNetworkConnected()) {
-            val result = repository.getUserPlaylistsResult()
-            if (result.complete || result.items.isNotEmpty()) {
-                return result.items.filterIsInstance<PlaylistItem>().map { playlist ->
+            youtubeAccountPlaylistFolders(repository)?.let { playlists ->
+                return playlists.map { playlist ->
                     folder(
                         mediaId = AutomotiveMediaIds.youtubePlaylist(playlist.id),
                         title = playlist.title,
