@@ -182,9 +182,11 @@ class App :
                         }
                     },
                     start = {
+                        // Runs before the first suspension so a cold MusicService bind finds the infrastructure ready.
                         initializeApp(appStart)
                         infrastructureReady = true
                         withContext(Dispatchers.IO) {
+                            playbackNetworkMonitor.start()
                             Snapshot.withMutableSnapshot { SongLikeState.initialize() }
                             AuthManager().restorePersistedSession()
                         }
@@ -225,7 +227,6 @@ class App :
             LastFM.initialize(SharedBuildConfig.LASTFM_API_KEY, SharedBuildConfig.LASTFM_SECRET)
             LastFM.renderedPageLoader = LastFmGalleryBrowser::load
         }
-        playbackNetworkMonitor.start()
         AppLocale.sync(this)
         onboardingManager = OnboardingManager(this)
         legacyInstallMigration = LegacyInstallMigration(this)
