@@ -18,8 +18,6 @@ import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.shared.api.PLAYER_NEXT_RESPONSE_LIMIT
 import com.metrolist.shared.api.SOUNDCLOUD_DOWNLOAD_PROFILE
 import com.metrolist.shared.api.SoundCloudAccount
-import com.metrolist.shared.api.qobuz.QobuzOptions
-import com.metrolist.shared.api.qobuz.QobuzPlayback
 import com.metrolist.shared.api.SoundCloudCatalog
 import com.metrolist.shared.api.SoundCloudDownloadException
 import com.metrolist.shared.api.YouTubeResponseParser.asObject
@@ -34,6 +32,8 @@ import com.metrolist.shared.api.isSoundCloudTrackId
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
+import com.metrolist.shared.api.qobuz.QobuzOptions
+import com.metrolist.shared.api.qobuz.QobuzPlayback
 import com.metrolist.shared.backup.isYouTubeVideoId
 import com.metrolist.shared.deviceconnect.DeviceCrypto
 import com.metrolist.shared.generated.resources.Res
