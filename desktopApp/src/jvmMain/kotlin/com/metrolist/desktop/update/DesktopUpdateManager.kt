@@ -382,11 +382,6 @@ internal suspend fun copyVerifiedUpdate(
     check(MessageDigest.isEqual(digest.digest(), expectedDigest)) { "Manager SHA-256 verification failed" }
 }
 
-internal fun desktopUpdateCheckIsDue(
-    lastAttempt: Long,
-    now: Long,
-): Boolean = lastAttempt !in 1..now || now - lastAttempt >= 60 * 60 * 1_000L
-
 private fun desktopArchitecture(): String =
     when (System.getProperty("os.arch").lowercase()) {
         "aarch64", "arm64" -> "arm64"

@@ -38,7 +38,9 @@ import com.metrolist.shared.backup.isYouTubeVideoId
 import com.metrolist.shared.deviceconnect.DeviceCrypto
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.bitchord_addon_unavailable
+import com.metrolist.shared.model.MusicSearchSource
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.includes
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isUploadedType
@@ -182,7 +184,7 @@ class DefaultStreamResolver(
     }
 
     override suspend fun prewarm() {
-        if (soundCloud != null) return
+        if (soundCloud != null && !Settings.shared.mobileMusicSearchSource.includes(MusicSearchSource.YOUTUBE_MUSIC)) return
         val startTime = Clock.System.now().toEpochMilliseconds()
         try {
             currentExtractionCooldown().run(resetOnSuccess = false) { extractor.prewarm() }

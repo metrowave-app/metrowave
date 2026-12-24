@@ -24,6 +24,7 @@ import com.metrolist.shared.update.NIGHTLY_TAG
 import com.metrolist.shared.update.ReleaseVersion
 import com.metrolist.shared.update.checkNightly
 import com.metrolist.shared.update.followsNightlyUpdates
+import com.metrolist.shared.update.offersRelease
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,8 +58,6 @@ data class GitHubRelease(
 
     /** Nightlies share one tag, so their package digest tells them apart. */
     val updateKey: String get() = if (isNightly) "$NIGHTLY_TAG:${apk?.digest}" else version
-    val isPublishedStable: Boolean
-        get() = !draft && !prerelease && ReleaseVersion.parse(tagName)?.prerelease?.isEmpty() == true
     val apk: GitHubReleaseAsset?
         get() {
             val candidates =
@@ -145,6 +144,8 @@ object AppUpdateManager {
     suspend fun checkAtStartup(
         context: Context,
         networkEnabled: Boolean,
+        minimumIntervalMillis: Long = CHECK_INTERVAL_MILLIS,
+        installedVersion: String = currentVersion,
     ): GitHubRelease? {
         if (!BuildConfig.UPDATER_ENABLED) return null
         if (Settings.shared.updateCacheSource != CACHE_SOURCE) {
@@ -157,12 +158,12 @@ object AppUpdateManager {
         }
         val now = System.currentTimeMillis()
         val lastAttempt = Settings.shared.lastUpdateCheckAttemptTimestamp
-        val checkIsDue = lastAttempt !in 1..now || now - lastAttempt >= CHECK_INTERVAL_MILLIS
+        val checkIsDue = lastAttempt !in 1..now || now - lastAttempt >= minimumIntervalMillis
         if (networkEnabled && checkIsDue) {
             return check(context, notify = Settings.shared.updateNotifications)
         }
 
-        val cached = withContext(Dispatchers.IO) { cachedAvailableRelease() }
+        val cached = withContext(Dispatchers.IO) { cachedAvailableRelease(installedVersion) }
         mutableState.value =
             if (cached == null) {
                 AppUpdateState.UpToDate(Settings.shared.lastUpdateCheckTimestamp)
@@ -226,7 +227,7 @@ object AppUpdateManager {
                     if (!crashRecovery) Settings.shared.lastUpdateCheckTimestamp = now
                     val update =
                         publicReleases.firstOrNull { release ->
-                            (crashRecovery || release.isPublishedStable) &&
+                            (crashRecovery || release.isOfferedTo(currentVersion)) &&
                                 compareVersions(release.version, currentVersion) > 0
                         } ?: allReleases.firstOrNull(GitHubRelease::isNightly)?.takeIf { nightly ->
                             // A crash offers the nightly even on the stable channel, since it may already carry the fix.
@@ -238,7 +239,7 @@ object AppUpdateManager {
                     if (update != null && notify && !crashRecovery) notifyAvailable(context, update)
                     update
                 }.getOrElse {
-                    val cached = if (crashRecovery) null else cachedAvailableRelease()
+                    val cached = if (crashRecovery) null else cachedAvailableRelease(currentVersion)
                     mutableState.value = cached?.let(AppUpdateState::Available) ?: AppUpdateState.Error(UpdateFailure.CHECK)
                     cached
                 }
@@ -407,14 +408,14 @@ object AppUpdateManager {
         Settings.shared.pendingUpdateReleaseJson = ""
     }
 
-    private fun cachedAvailableRelease(): GitHubRelease? =
+    private fun cachedAvailableRelease(installedVersion: String): GitHubRelease? =
         runCatching { json.decodeFromString<GitHubRelease>(Settings.shared.cachedAvailableUpdateJson) }
             .getOrNull()
             ?.takeIf {
                 if (it.isNightly) {
                     followsNightlyUpdates(Settings.shared.updateChannel, currentVersion) && isNewNightly(it, confirm = true)
                 } else {
-                    it.isPublishedStable && compareVersions(it.version, currentVersion) > 0
+                    it.isOfferedTo(installedVersion) && compareVersions(it.version, installedVersion) > 0
                 }
             }
 
@@ -552,6 +553,8 @@ object AppUpdateManager {
         return parsedLeft.compareTo(parsedRight)
     }
 }
+
+private fun GitHubRelease.isOfferedTo(installedVersion: String): Boolean = !draft && offersRelease(tagName, prerelease, installedVersion)
 
 private const val CHECK_INTERVAL_MILLIS = 60 * 60 * 1_000L
 private const val CACHE_SOURCE = "github-releases-metrolist-v1"

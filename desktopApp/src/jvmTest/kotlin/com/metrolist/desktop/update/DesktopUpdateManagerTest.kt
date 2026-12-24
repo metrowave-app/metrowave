@@ -131,15 +131,6 @@ class DesktopUpdateManagerTest {
     }
 
     @Test
-    fun automaticChecksAreHourlyAndRecoverFromClockChanges() {
-        val hour = 3_600_000L
-        assertTrue(desktopUpdateCheckIsDue(0L, hour))
-        assertFalse(desktopUpdateCheckIsDue(hour, hour + 1L))
-        assertTrue(desktopUpdateCheckIsDue(hour, hour * 2))
-        assertTrue(desktopUpdateCheckIsDue(hour * 2, hour))
-    }
-
-    @Test
     fun installerDownloadReportsProgressAndRequiresTheExactSizeAndDigest() =
         runBlocking {
             val bytes = ByteArray(20_000) { it.toByte() }

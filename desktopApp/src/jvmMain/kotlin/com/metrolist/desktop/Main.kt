@@ -1023,7 +1023,7 @@ private fun runDesktopApp(args: Array<String>) {
         }
 
         fun fetchAnonymousVisitorData() {
-            if (GlobalYouTube.usesSoundCloud) return
+            if (!GlobalYouTube.preparesYouTube) return
             applicationScope.launchVisitorDataFetch(
                 shouldFetch = !settings.credentialsPending && settings.innerTubeCookie.isBlank() && settings.visitorData.isBlank(),
                 fetch = {
@@ -1097,6 +1097,7 @@ private fun runDesktopApp(args: Array<String>) {
 
         backendReady = true
         startup.appFrame.await()
+        applicationScope.launch(Dispatchers.IO) { GlobalYouTubeRepository.streamResolver?.prewarm() }
         applicationScope.launch(Dispatchers.IO) {
             if (settings.desktopOnboardingComplete) SentryManager.initialize()
         }

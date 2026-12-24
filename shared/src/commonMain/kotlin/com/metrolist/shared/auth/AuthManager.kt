@@ -200,7 +200,7 @@ class AuthManager internal constructor(
     }
 
     suspend fun restoreSession() {
-        if (!GlobalYouTubeRepository.instance.usesSoundCloud || isLoggedIn) {
+        if (GlobalYouTube.preparesYouTube || isLoggedIn) {
             restoreSession { GlobalInnerTube.instance.fetchFreshVisitorData() }
         }
     }

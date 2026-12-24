@@ -10,7 +10,6 @@ import androidx.compose.material3.SnackbarResult
 import com.metrolist.desktop.state.content.SearchState
 import com.metrolist.desktop.update.DesktopUpdateManager
 import com.metrolist.desktop.update.GitHubDesktopRelease
-import com.metrolist.desktop.update.desktopUpdateCheckIsDue
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.DirectCanvasProvider
@@ -52,11 +51,7 @@ object AppState {
     private val updateInitialization: Job =
         scope.launch {
             applyReleases(DesktopUpdateManager.cachedReleases())
-            if (Settings.shared.checkForUpdates &&
-                desktopUpdateCheckIsDue(Settings.shared.lastUpdateCheckAttemptTimestamp, System.currentTimeMillis())
-            ) {
-                checkForUpdates(notify = true)
-            }
+            if (Settings.shared.checkForUpdates) checkForUpdates(notify = true)
         }
 
     init {

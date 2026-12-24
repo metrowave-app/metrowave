@@ -9,6 +9,8 @@ import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.createSoundCloudCatalog
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.OfflineSongAvailability
+import com.metrolist.shared.model.MusicSearchSource
+import com.metrolist.shared.model.includes
 import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
@@ -50,6 +52,10 @@ object GlobalYouTube {
     val innerTube: InnerTube = InnerTube(client, logger = MetrolistInnerTubeLogger)
     internal val soundCloudCatalog = createSoundCloudCatalog()
     val usesSoundCloud: Boolean get() = soundCloudCatalog != null
+
+    /** YouTube playback needs visitor data and a player config first. Only a listener who picked another catalog can skip that. */
+    val preparesYouTube: Boolean
+        get() = !usesSoundCloud || Settings.shared.mobileMusicSearchSource.includes(MusicSearchSource.YOUTUBE_MUSIC)
     val repository: YouTubeRepository =
         YouTubeRepository(
             innerTube,

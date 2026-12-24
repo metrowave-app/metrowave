@@ -413,6 +413,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import coil3.compose.AsyncImage as CoilAsyncImage
 import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
 
+private const val YOUTUBE_PREWARM_DELAY_MS = 1_000L
 private const val NAVIGATION_ROUTE_METADATA_KEY = "metrolist:route"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
@@ -447,6 +448,9 @@ fun MetrolistApp(
     LaunchedEffect(authManager) {
         authManager.restorePersistedSession()
         authManager.restoreSession()
+        // Token setup touches a WebView, so let the first frames through.
+        delay(YOUTUBE_PREWARM_DELAY_MS)
+        GlobalYouTubeRepository.streamResolver?.prewarm()
     }
 
     LaunchedEffect(Unit) {
@@ -617,6 +621,8 @@ fun MetrolistApp(
                 AppUpdateManager.checkAtStartup(
                     context = context,
                     networkEnabled = Settings.shared.checkForUpdates,
+                    // Every launch asks for updates; the interval only spaces out checks while the app stays open.
+                    minimumIntervalMillis = 0L,
                 )
             if (available == null) {
                 Settings.shared.updatePromptVersion = ""

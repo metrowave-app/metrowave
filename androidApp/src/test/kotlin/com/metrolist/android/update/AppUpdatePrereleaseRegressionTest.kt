@@ -51,14 +51,26 @@ class AppUpdatePrereleaseRegressionTest {
             assertEquals("999.0.0", checkCachedRelease("v999.0.0", prerelease = false)?.version)
         }
 
+    @Test
+    fun betaBuildIsOfferedNewerBeta() =
+        runTest {
+            assertEquals("0.4.0-beta", checkCachedRelease("v0.4.0-beta", prerelease = true, installedVersion = "0.3.2-beta")?.version)
+            assertNull(checkCachedRelease("v0.3.2-beta", prerelease = true, installedVersion = "0.3.2-beta"))
+        }
+
     private suspend fun checkCachedRelease(
         tag: String,
         prerelease: Boolean,
+        installedVersion: String = "1.0.0",
     ): GitHubRelease? {
         Settings.shared.cachedAvailableUpdateJson =
             """{"tag_name":"$tag","name":"Candidate","draft":false,"prerelease":$prerelease,""" +
             """"html_url":"https://example.invalid/$tag","assets":[]}"""
-        return AppUpdateManager.checkAtStartup(RuntimeEnvironment.getApplication(), networkEnabled = false)
+        return AppUpdateManager.checkAtStartup(
+            RuntimeEnvironment.getApplication(),
+            networkEnabled = false,
+            installedVersion = installedVersion,
+        )
     }
 
     private companion object {
