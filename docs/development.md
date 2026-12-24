@@ -415,7 +415,7 @@ The SoundCloud Home adds **Forgotten favorites** and **This time last year** fro
 
 SoundCloud marks a track it will not play in full in the current region with the `SNIP` policy (a 30-second preview) or `BLOCK`. Lists show the full length from `full_duration`, not the preview's. Playing or downloading such a track resolves the same recording on YouTube Music, matched by title, artist and length, while the queue keeps the SoundCloud track. YouTube's own region rules still apply. Without a match the original error is shown. Tracks that SoundCloud plays normally never use this fallback.
 
-A SoundCloud download on Android and desktop takes the artist's original file when the account can get it, and otherwise saves the stream that plays, without signing in, whether or not the artist enabled downloads. HLS segments are joined into one file. Previews and encrypted streams are never saved. iOS still downloads original files only.
+A SoundCloud download on Android, desktop and iOS takes the artist's original file when the account can get it, and otherwise saves the stream that plays, without signing in, whether or not the artist enabled downloads. HLS segments are joined into one file. Previews and encrypted streams are never saved.
 
 ### Long tracks and shuffle
 

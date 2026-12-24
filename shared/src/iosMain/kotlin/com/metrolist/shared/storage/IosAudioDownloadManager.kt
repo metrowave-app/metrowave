@@ -656,7 +656,8 @@ class IosAudioDownloadManager(
             song
                 .toContentHints()
                 .copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = false)
-                .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
+                // SoundCloud mostly streams over HLS, which the download joins into one file.
+                .withStreamCapabilities(allowHls = isSoundCloudTrackId(song.id), allowSabr = false, allowBoundedRange = true)
         val quality = iosPlaybackAudioQuality(Settings.shared.audioQuality)
         if (isSoundCloudTrackId(song.id)) {
             return resolver.resolveDownload(song.id, hints, quality, sourceSong = song, refresh = refresh)
@@ -687,7 +688,9 @@ class IosAudioDownloadManager(
             val previous: CachedAudioEntity?
             var copiedCache: Pair<String?, Long>? = null
             storageMutex.withLock {
-                require(resource.isDirectFile && !resource.isSabr) { "Resolved audio is not a downloadable file" }
+                require((resource.isDirectFile && !resource.isSabr) || (kind == KIND_DOWNLOAD && resource.isSoundCloudStream)) {
+                    "Resolved audio is not a downloadable file"
+                }
                 require(resource.url.startsWith("https://", ignoreCase = true)) { "Audio resource must use HTTPS" }
                 ensureDirectories()
                 previous = database.dao().cachedAudio(song.id)
@@ -879,20 +882,22 @@ class IosAudioDownloadManager(
         check(fileManager.createFileAtPath(path, contents = null, attributes = null)) { "Could not create audio file" }
         val file = NSFileHandle.fileHandleForWritingAtPath(path) ?: error("Could not open audio file")
         try {
-            return downloadAudioWithRanges(
-                client = httpClient,
-                resource = resource,
-                maxBytes =
-                    minOf(
-                        (availableBytes - STORAGE_RESERVE_BYTES).coerceAtLeast(0L),
-                        if (path.substringBeforeLast('/') == cacheDirectory) {
-                            val configured = Settings.shared.maxSongCacheSize.toLong() * BYTES_PER_MEGABYTE
-                            if (configured < 0L) MAXIMUM_CACHE_FILE_BYTES else minOf(configured, MAXIMUM_CACHE_FILE_BYTES)
-                        } else {
-                            Long.MAX_VALUE
-                        },
-                    ),
-            ) { offset, bytes, length ->
+            val maxBytes =
+                minOf(
+                    (availableBytes - STORAGE_RESERVE_BYTES).coerceAtLeast(0L),
+                    if (path.substringBeforeLast('/') == cacheDirectory) {
+                        val configured = Settings.shared.maxSongCacheSize.toLong() * BYTES_PER_MEGABYTE
+                        if (configured < 0L) MAXIMUM_CACHE_FILE_BYTES else minOf(configured, MAXIMUM_CACHE_FILE_BYTES)
+                    } else {
+                        Long.MAX_VALUE
+                    },
+                )
+            if (resource.isSoundCloudStream) {
+                return downloadSoundCloudStream(httpClient, resource, maxBytes) { bytes, count ->
+                    writeChunk(file, bytes, count)
+                }
+            }
+            return downloadAudioWithRanges(client = httpClient, resource = resource, maxBytes = maxBytes) { offset, bytes, length ->
                 file.seekToFileOffset(offset.toULong())
                 writeChunk(file, bytes, length)
             }
@@ -1067,7 +1072,9 @@ class IosAudioDownloadManager(
 
     private fun audioExtension(mimeType: String?): String =
         when (mimeType?.substringBefore(';')?.lowercase()) {
-            "audio/mp4", "audio/aac", "audio/x-m4a" -> ".m4a"
+            "audio/mp4", "audio/x-m4a" -> ".m4a"
+            // Raw AAC segments are not an MP4 container, and iOS picks the parser from the extension.
+            "audio/aac" -> ".aac"
             "audio/mpeg", "audio/mp3" -> ".mp3"
             "audio/wav", "audio/x-wav" -> ".wav"
             else -> ".audio"
