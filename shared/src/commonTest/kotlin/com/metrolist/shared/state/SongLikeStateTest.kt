@@ -467,6 +467,7 @@ class SongLikeStateTest {
     fun setUp() =
         runTest {
             previousSettings = Settings.sharedOverrideForTest()
+            SongLikeState.keepsLikesOnDeviceForTest = false
             backing = MapSettings()
             Settings.replaceSharedForTest(Settings(backing))
             SongLikeState.awaitPersistence()
@@ -483,6 +484,7 @@ class SongLikeStateTest {
             } finally {
                 Settings.replaceSharedForTest(previousSettings)
                 if (previousSettings != null) SongLikeState.refreshFromSettings()
+                SongLikeState.keepsLikesOnDeviceForTest = null
             }
         }
 

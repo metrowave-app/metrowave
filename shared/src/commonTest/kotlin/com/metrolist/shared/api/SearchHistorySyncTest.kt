@@ -38,6 +38,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SearchHistorySyncTest {
+    // The other filters search outside YouTube Music.
+    private val youtubeFilters =
+        SearchFilter.entries - setOf(SearchFilter.YOUTUBE_MUSIC, SearchFilter.SPOTIFY, SearchFilter.ADDONS)
+
     @Test
     fun clearingHistoryCancelsWhenAccountChangesDuringFeedbackOrRead() =
         runTest {
@@ -111,13 +115,13 @@ class SearchHistorySyncTest {
 
             repository.search("artist lookup")
             repository.getSearchSummary("preview")
-            SearchFilter.entries.forEach { filter ->
+            youtubeFilters.forEach { filter ->
                 repository.searchFiltered("track lookup", filter)
                 repository.searchFiltered("track lookup", filter, continuation = "next-page")
             }
             repository.getSearchSuggestions("unfinished query")
 
-            assertEquals(3 + SearchFilter.entries.size * 2, engine.requestHistory.size)
+            assertEquals(3 + youtubeFilters.size * 2, engine.requestHistory.size)
             engine.requestHistory.forEach { assertAccountIdentity(it, expected = false) }
         }
 
@@ -130,7 +134,7 @@ class SearchHistorySyncTest {
 
                 repository.search("submitted search", recordSearchHistory = recordSearchHistory)
                 repository.getSearchSummary("submitted search", recordSearchHistory = recordSearchHistory)
-                SearchFilter.entries.forEach { filter ->
+                youtubeFilters.forEach { filter ->
                     repository.searchFiltered("submitted search", filter, recordSearchHistory = recordSearchHistory)
                     repository.searchFiltered(
                         "submitted search",
@@ -140,7 +144,7 @@ class SearchHistorySyncTest {
                     )
                 }
 
-                assertEquals(2 + SearchFilter.entries.size * 2, engine.requestHistory.size)
+                assertEquals(2 + youtubeFilters.size * 2, engine.requestHistory.size)
                 engine.requestHistory.forEach { assertAccountIdentity(it, expected = recordSearchHistory) }
             }
         }

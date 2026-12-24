@@ -30,6 +30,7 @@ class YouTubeVoteAuthenticationTest {
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
+        SongLikeState.keepsLikesOnDeviceForTest = false
     }
 
     @AfterTest
@@ -38,6 +39,7 @@ class YouTubeVoteAuthenticationTest {
         Settings.shared.dislikedSongIds = ""
         SongLikeState.refreshFromSettings()
         Settings.replaceSharedForTest(null)
+        SongLikeState.keepsLikesOnDeviceForTest = null
     }
 
     @Test

@@ -40,13 +40,13 @@ class SearchSongAlbumTest {
             val client =
                 client { path ->
                     requests += path
-                    if (path.endsWith("get_queue")) queueResponse("track", albumRuns) else "{}"
+                    if (path.endsWith("get_queue")) queueResponse("trackVideo1", albumRuns) else "{}"
                 }
             try {
                 val album = YouTubeRepository(InnerTube(client)).resolveSongAlbum(song)
                 assertEquals(AlbumTiny("MPREbalbum", "Black Panther: The Album"), album)
                 assertEquals(listOf("/youtubei/v1/next", "/youtubei/v1/music/get_queue"), requests)
-                assertEquals("track", song.id)
+                assertEquals("trackVideo1", song.id)
                 assertEquals(listOf("Kendrick Lamar", "SZA"), song.artists.map { it.name })
                 assertNull(song.album)
             } finally {
@@ -83,7 +83,7 @@ class SearchSongAlbumTest {
             val client =
                 client { path ->
                     requests += path
-                    if (path.endsWith("get_queue")) queueResponse("track", "[]") else nextResponse("track")
+                    if (path.endsWith("get_queue")) queueResponse("trackVideo1", "[]") else nextResponse("trackVideo1")
                 }
             try {
                 assertEquals("MPREbalbum", YouTubeRepository(InnerTube(client)).resolveSongAlbum(searchSong())?.id)
@@ -111,11 +111,11 @@ class SearchSongAlbumTest {
     @Test
     fun replacesPlaylistAndVideoIdsWithAnAlbumBrowseId() =
         runBlocking {
-            for (invalidId in listOf("VLPLcollection", "OLAK5uy_playlist", "PLplaylist", "track")) {
+            for (invalidId in listOf("VLPLcollection", "OLAK5uy_playlist", "PLplaylist", "trackVideo1")) {
                 val requests = mutableListOf<String>()
                 client { path ->
                     requests += path
-                    nextResponse("track")
+                    nextResponse("trackVideo1")
                 }.use { client ->
                     val album =
                         YouTubeRepository(InnerTube(client)).resolveSongAlbum(
@@ -167,7 +167,7 @@ class SearchSongAlbumTest {
                             {"text":" • "},{"text":"1.3B plays"}
                           ]}}}
                         ],
-                        "navigationEndpoint":{"watchEndpoint":{"videoId":"track"}}
+                        "navigationEndpoint":{"watchEndpoint":{"videoId":"trackVideo1"}}
                       }}]
                     }}]}}}""",
                         ).jsonObject,

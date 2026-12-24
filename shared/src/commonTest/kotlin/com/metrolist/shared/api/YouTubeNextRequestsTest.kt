@@ -104,14 +104,14 @@ class YouTubeNextRequestsTest {
                 }
             try {
                 val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
-                val album = async { repository.getSongAlbum("video") }
+                val album = async { repository.getSongAlbum("videoSong01") }
                 metadataStarted.await()
-                val counterpart = async(start = CoroutineStart.UNDISPATCHED) { repository.getMusicVideoCounterpart("video") }
-                val parameters = async { repository.getMusicVideoCounterpart("video", params = "different") }
+                val counterpart = async(start = CoroutineStart.UNDISPATCHED) { repository.getMusicVideoCounterpart("videoSong01") }
+                val parameters = async { repository.getMusicVideoCounterpart("videoSong01", params = "different") }
                 parametersStarted.await()
-                val radio = async { repository.startRadioQueue("video") }
+                val radio = async { repository.startRadioQueue("videoSong01") }
                 radioStarted.await()
-                val otherRadio = async(start = CoroutineStart.UNDISPATCHED) { repository.startRadioQueue("video") }
+                val otherRadio = async(start = CoroutineStart.UNDISPATCHED) { repository.startRadioQueue("videoSong01") }
                 release.complete(Unit)
                 album.await()
                 counterpart.await()
@@ -120,8 +120,8 @@ class YouTubeNextRequestsTest {
                 otherRadio.await()
                 assertEquals(3, requests)
 
-                repository.startRadioQueue("video")
-                repository.getSongAlbum("video")
+                repository.startRadioQueue("videoSong01")
+                repository.getSongAlbum("videoSong01")
                 assertEquals(5, requests)
             } finally {
                 release.complete(Unit)

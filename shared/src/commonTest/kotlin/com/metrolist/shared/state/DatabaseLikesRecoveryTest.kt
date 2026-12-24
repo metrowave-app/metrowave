@@ -30,6 +30,7 @@ class DatabaseLikesRecoveryTest {
     fun setUp() =
         runTest {
             previousSettings = Settings.sharedOverrideForTest()
+            SongLikeState.keepsLikesOnDeviceForTest = false
             Settings.replaceSharedForTest(Settings(MapSettings()))
             SongLikeState.awaitPersistence()
             SongLikeState.refreshFromSettings()
@@ -41,6 +42,7 @@ class DatabaseLikesRecoveryTest {
             SongLikeState.awaitPersistence()
             Settings.replaceSharedForTest(previousSettings)
             if (previousSettings != null) SongLikeState.refreshFromSettings()
+            SongLikeState.keepsLikesOnDeviceForTest = null
         }
 
     @Test

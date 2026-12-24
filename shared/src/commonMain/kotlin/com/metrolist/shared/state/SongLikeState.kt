@@ -205,8 +205,14 @@ object SongLikeState {
     private fun savedCustomOrder(account: String): List<String>? =
         if (account in customOrderUpdates) customOrderUpdates[account]?.map(SongItem::id) else loadCustomOrders()[account]
 
+    /** Tests of YouTube account sync set this, because the app's own catalog keeps likes on the device. */
+    internal var keepsLikesOnDeviceForTest: Boolean? = null
+
+    private val keepsLikesOnDevice: Boolean
+        get() = keepsLikesOnDeviceForTest ?: GlobalYouTubeRepository.instance.usesSoundCloud
+
     private fun currentOrderAccount(settings: Settings = Settings.shared): String {
-        if (GlobalYouTubeRepository.instance.usesSoundCloud && settings.localLikedSongsAccount.isNotBlank()) {
+        if (keepsLikesOnDevice && settings.localLikedSongsAccount.isNotBlank()) {
             return settings.localLikedSongsAccount
         }
         val authUser = settings.innerTubeAuthUser
@@ -223,7 +229,7 @@ object SongLikeState {
     }
 
     internal fun keepLocalLikesForYouTubeSignIn() {
-        if (!GlobalYouTubeRepository.instance.usesSoundCloud) return
+        if (!keepsLikesOnDevice) return
         remoteSyncGate.withLock {
             val settings = Settings.shared
             if (settings.localLikedSongsAccount.isBlank()) {
@@ -803,9 +809,9 @@ object SongLikeState {
                 }
             }
             remotePreview = remotePreview?.filterKeys { votes[it].let { vote -> vote == null || vote == SongVote.LIKE } }
-            if (!GlobalYouTubeRepository.instance.usesSoundCloud) savePendingVotes(pendingVotes() + votes)
+            if (!keepsLikesOnDevice) savePendingVotes(pendingVotes() + votes)
         }
-        if (sync && !GlobalYouTubeRepository.instance.usesSoundCloud) scope.launch { syncPendingVotes() }
+        if (sync && !keepsLikesOnDevice) scope.launch { syncPendingVotes() }
     }
 
     private fun notifySyncFailure(

@@ -56,7 +56,7 @@ class PlaylistImportBatchServiceTest {
     fun signedOutAppleMusicBatchCreatesLocalPlaylists() = verifyBatch(ImportSourceType.APPLE_MUSIC, signedIn = false)
 
     @Test
-    fun signedInBatchCreatesSyncedPlaylists() = verifyBatch(ImportSourceType.SPOTIFY, signedIn = true)
+    fun signedInBatchKeepsPlaylistsLocalBesideSoundCloud() = verifyBatch(ImportSourceType.SPOTIFY, signedIn = true)
 
     private fun verifyBatch(
         provider: ImportSourceType,
@@ -82,18 +82,6 @@ class PlaylistImportBatchServiceTest {
                                 val playlist = playlistTitles.single { query.startsWith("$it song") }
                                 requests += "search:$playlist"
                                 searchResult(playlist)
-                            }
-
-                            path.endsWith("/playlist/create") -> {
-                                val title = body.getValue("title").jsonPrimitive.content
-                                requests += "create:$title"
-                                """{"playlistId":"PL$title"}"""
-                            }
-
-                            path.endsWith("/browse/edit_playlist") -> {
-                                val id = body.getValue("playlistId").jsonPrimitive.content
-                                requests += "edit:$id"
-                                """{"status":"STATUS_SUCCEEDED"}"""
                             }
 
                             else -> {
@@ -143,8 +131,9 @@ class PlaylistImportBatchServiceTest {
             )
             assertEquals(2, result.getOrThrow().importedTracks)
             assertEquals(playlistTitles, saved.map { it.name })
-            assertEquals(playlistTitles.map { !signedIn }, saved.map { it.isLocal })
-            assertEquals(playlistTitles.map { if (signedIn) "PL$it" else null }, saved.map { it.browseId })
+            // The app's own catalog is SoundCloud, so a YouTube sign-in does not turn imports into YouTube playlists.
+            assertEquals(playlistTitles.map { true }, saved.map { it.isLocal })
+            assertEquals(playlistTitles.map { null }, saved.map { it.browseId })
             for (playlist in saved) {
                 assertEquals(
                     listOf(songId(playlist.name)),
@@ -155,11 +144,7 @@ class PlaylistImportBatchServiceTest {
                         .map { it.song.id },
                 )
             }
-            val expectedRequests =
-                playlistTitles.flatMap { title ->
-                    if (signedIn) listOf("search:$title", "create:$title", "edit:PL$title") else listOf("search:$title")
-                }
-            assertEquals(expectedRequests, requests)
+            assertEquals(playlistTitles.map { "search:$it" }, requests)
         } finally {
             service.onDestroy()
             withTimeout(15_000) {
