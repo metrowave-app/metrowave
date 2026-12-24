@@ -82,13 +82,20 @@ import okhttp3.Response as HttpResponse
 
 internal actual fun createSoundCloudCatalog(): SoundCloudCatalog? = SoundCloudCatalog
 
+private val soundCloudWebClient by lazy { apiOkHttpClient().newBuilder().callTimeout(15, TimeUnit.SECONDS).build() }
+private val soundCloudClientIds = SoundCloudClientIdInterceptor { fetchSoundCloudClientId(soundCloudWebClient) }
+
+// A replaced client ID adds a few requests to a call, so allow it more time than a single one.
+private val soundCloudApiClient by lazy {
+    soundCloudWebClient
+        .newBuilder()
+        .addInterceptor(soundCloudClientIds)
+        .callTimeout(30, TimeUnit.SECONDS)
+        .build()
+}
+
 private object SoundCloudDownloader : Downloader() {
-    private val client by lazy {
-        apiOkHttpClient()
-            .newBuilder()
-            .callTimeout(15, TimeUnit.SECONDS)
-            .build()
-    }
+    private val client by lazy { soundCloudApiClient }
 
     override fun execute(request: Request): Response {
         val outgoing =
@@ -119,7 +126,7 @@ actual object SoundCloudCatalog {
         ServiceList.SoundCloud
     }
 
-    private val apiClient by lazy { apiOkHttpClient().newBuilder().callTimeout(15, TimeUnit.SECONDS).build() }
+    private val apiClient by lazy { soundCloudApiClient }
     private val links by lazy {
         apiClient
             .newBuilder()
@@ -144,7 +151,7 @@ actual object SoundCloudCatalog {
     internal suspend fun accountWebClientId(): String =
         withContext(Dispatchers.IO) {
             service
-            SoundcloudParsingHelper.clientId()
+            soundCloudClientIds.current(SoundcloudParsingHelper.clientId())
         }
 
     private suspend fun readObject(url: HttpUrl): JsonObject =

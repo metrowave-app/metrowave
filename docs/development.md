@@ -411,6 +411,10 @@ Desktop song selection, skips, receiver EOF and Radio use one transition owner. 
 
 The SoundCloud Home adds **Forgotten favorites** and **This time last year** from the listening history on this device. The second covers the fifteen days either side of the date one year ago. Each shelf is left out when it has no songs.
 
+### SoundCloud client ID
+
+SoundCloud requests use the public client ID of its website. When SoundCloud rotates it, a request that fails with HTTP 401 looks up the current ID and retries once. A failed SoundCloud track does not count toward the YouTube extraction cooldown.
+
 ### Region-restricted SoundCloud tracks
 
 SoundCloud marks a track it will not play in full in the current region with the `SNIP` policy (a 30-second preview) or `BLOCK`. Lists show the full length from `full_duration`, not the preview's. Playing or downloading such a track resolves the same recording on YouTube Music, matched by title, artist and length, while the queue keeps the SoundCloud track. YouTube's own region rules still apply. Without a match the original error is shown. Tracks that SoundCloud plays normally never use this fallback.

@@ -168,7 +168,7 @@ object PlaybackErrorMessages {
             }
 
             StreamResolveException.Reason.NETWORK -> {
-                "Could not reach YouTube to fetch stream data."
+                "Could not reach the music service to fetch stream data."
             }
 
             StreamResolveException.Reason.UNKNOWN -> {

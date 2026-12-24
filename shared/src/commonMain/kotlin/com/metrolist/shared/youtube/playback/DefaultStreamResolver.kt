@@ -572,7 +572,7 @@ class DefaultStreamResolver(
     ) {
         try {
             val resource =
-                currentExtractionCooldown().run {
+                withYouTubeCooldown(videoId) {
                     try {
                         withTimeout(resolveTimeoutMs.milliseconds) {
                             resolveUncached(
@@ -682,6 +682,12 @@ class DefaultStreamResolver(
         }
     }
 
+    /** Only YouTube backs off: failed tracks of another catalog must not pause playback of every other track. */
+    private suspend fun <T> withYouTubeCooldown(
+        videoId: String,
+        block: suspend () -> T,
+    ): T = if (soundCloud == null || isYouTubeVideoId(videoId)) currentExtractionCooldown().run(block = block) else block()
+
     private fun pruneExpiredState(nowMs: Long) {
         resourceCache.entries.removeAll { (_, cached) ->
             nowMs >= cached.expiresAtMs - CACHE_EXPIRY_SAFETY_WINDOW_MS
@@ -771,22 +777,24 @@ class DefaultStreamResolver(
                     findMatch = { (catalog.track(videoId) ?: sourceSong)?.let { matchingRecording(it) } },
                 ) { match ->
                     YtLogger.d(TAG, "SoundCloud track is restricted here, using a matching recording")
-                    resolveUncached(
-                        match.id,
-                        hints
-                            .copy(wantVideo = false, isUploaded = false)
-                            .withStreamCapabilities(
-                                allowHls = hints.allowHls && !key.download,
-                                allowSabr = hints.allowSabr,
-                                allowBoundedRange = hints.allowBoundedRange,
-                            ),
-                        audioQuality,
-                        match,
-                        sessionFingerprint,
-                        // Failures are reported against the queued track, so carry its rejected clients over.
-                        key.copy(videoId = match.id, addons = emptyList(), excludedProfiles = excludedClients),
-                        refresh,
-                    ).copy(videoId = videoId, playbackTracking = null, allowPlaybackTrackingFallback = false)
+                    withYouTubeCooldown(match.id) {
+                        resolveUncached(
+                            match.id,
+                            hints
+                                .copy(wantVideo = false, isUploaded = false)
+                                .withStreamCapabilities(
+                                    allowHls = hints.allowHls && !key.download,
+                                    allowSabr = hints.allowSabr,
+                                    allowBoundedRange = hints.allowBoundedRange,
+                                ),
+                            audioQuality,
+                            match,
+                            sessionFingerprint,
+                            // Failures are reported against the queued track, so carry its rejected clients over.
+                            key.copy(videoId = match.id, addons = emptyList(), excludedProfiles = excludedClients),
+                            refresh,
+                        )
+                    }.copy(videoId = videoId, playbackTracking = null, allowPlaybackTrackingFallback = false)
                 }
             }
         }

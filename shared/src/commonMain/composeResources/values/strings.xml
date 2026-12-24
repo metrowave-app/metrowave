@@ -4630,7 +4630,7 @@
     <!-- Translators: Error message about no music video in the playback. -->
     <string name="playback_error_no_music_video">No music video counterpart was found.</string>
     <!-- Translators: Error message about network in the playback. -->
-    <string name="playback_error_network">Could not reach YouTube to fetch stream data.</string>
+    <string name="playback_error_network">Could not load this track. Check your connection and try again.</string>
     <!-- Translators: Error message about unknown resolution in the playback. -->
     <string name="playback_error_unknown_resolution">Unknown stream resolution error.</string>
     <!-- Translators: Error message about unknown in the playback. -->
