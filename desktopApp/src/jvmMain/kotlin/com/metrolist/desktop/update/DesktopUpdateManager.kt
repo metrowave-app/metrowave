@@ -14,6 +14,7 @@ import com.metrolist.shared.update.NIGHTLY_TAG
 import com.metrolist.shared.update.ReleaseVersion
 import com.metrolist.shared.update.checkNightly
 import com.metrolist.shared.update.followsNightlyUpdates
+import com.metrolist.shared.update.offersRelease
 import com.metrolist.shared.utils.OsUtil
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
@@ -118,7 +119,10 @@ object DesktopUpdateManager {
     }
 
     internal fun availableUpdate(releases: List<GitHubDesktopRelease>): GitHubDesktopRelease? =
-        releases.firstOrNull { isNewerDesktopVersion(it.version, BuildConfig.APP_VERSION) }
+        releases.firstOrNull {
+            offersRelease(it.tagName, it.prerelease, BuildConfig.APP_VERSION) &&
+                isNewerDesktopVersion(it.version, BuildConfig.APP_VERSION)
+        }
             ?: newNightly(releases, confirm = true)
                 ?.takeIf { followsNightlyUpdates(Settings.shared.updateChannel, BuildConfig.APP_VERSION) }
 
