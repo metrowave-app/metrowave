@@ -126,10 +126,12 @@ object AppUpdateManager {
 
     val currentVersion: String = BuildConfig.VERSION_NAME
 
-    private val client =
+    private val client by lazy {
         sharedOkHttpClient
             .newBuilder()
             .build()
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
     private val mutableState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
     private val mutableReleases = MutableStateFlow<List<GitHubRelease>>(emptyList())

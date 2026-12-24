@@ -252,6 +252,8 @@ class App :
         Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
 
         get<CoroutineScope>().launch(Dispatchers.Main.immediate) {
+            // Session restore creates GlobalYouTube and its HTTP client on IO.
+            startup.await()
             observeDiscordInitialization {
                 DiscordTokenStore.init(this@App)
                 DiscordRpcManager.init(GlobalYouTube.client)
