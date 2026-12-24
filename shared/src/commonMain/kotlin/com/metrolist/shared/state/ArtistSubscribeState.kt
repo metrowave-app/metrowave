@@ -5,10 +5,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import com.metrolist.shared.api.SoundCloudAccount
+import com.metrolist.shared.api.SoundCloudKind
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.api.soundCloudUrl
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.withDatabaseTransaction
+import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -56,12 +60,24 @@ suspend fun MusicDatabase.resolveArtistSubscribed(
     repository: YouTubeRepository,
     artistId: String,
     browseSubscribed: Boolean,
-): Boolean =
-    if (repository.hasAuthenticatedSession) {
-        browseSubscribed
-    } else {
-        dao().getArtistById(artistId)?.bookmarkedAt != null
+): Boolean {
+    if (repository.hasAuthenticatedSession) return browseSubscribed
+    val savedHere = dao().getArtistById(artistId)?.bookmarkedAt != null
+    val token = soundCloudFollowToken(artistId) ?: return savedHere
+    return try {
+        SoundCloudAccount.isFollowing(token, artistId)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        savedHere
     }
+}
+
+/** The connected account that follows this artist on SoundCloud, or null when following stays on this device. */
+private fun soundCloudFollowToken(artistId: String): String? {
+    if (soundCloudUrl(artistId, SoundCloudKind.ARTIST) == null) return null
+    return Settings.shared.soundCloudSession.takeIf(String::isNotBlank)
+}
 
 suspend fun MusicDatabase.setArtistSubscribed(
     repository: YouTubeRepository,
@@ -71,6 +87,15 @@ suspend fun MusicDatabase.setArtistSubscribed(
     thumbnailUrl: String? = null,
 ): Boolean {
     if (repository.hasAuthenticatedSession && !repository.subscribeChannel(artistId, subscribed)) return false
+    soundCloudFollowToken(artistId)?.let { token ->
+        try {
+            SoundCloudAccount.setFollowing(token, artistId, subscribed)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            return false
+        }
+    }
     updateArtistSubscribed(artistId, artistName, subscribed, thumbnailUrl)
     return true
 }

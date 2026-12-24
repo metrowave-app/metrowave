@@ -51,6 +51,15 @@ class SoundCloudAccountTest {
     }
 
     @Test
+    fun readsProfileIdsFromNumbersAndUrns() {
+        fun user(json: String) = soundCloudUserId(Json.parseToJsonElement(json).jsonObject)
+        assertEquals("42", user("""{"id":42}"""))
+        assertEquals("42", user("""{"urn":"soundcloud:users:42"}"""))
+        assertNull(user("""{"urn":"soundcloud:tracks:42"}"""))
+        assertNull(user("""{"id":"42/followings"}"""))
+    }
+
+    @Test
     fun originalDownloadRequiresAnHttpsSoundCloudCdnUrl() {
         assertTrue(soundCloudDownloadUrl("https://cf-media.sndcdn.com/song?signature=sample") != null)
         assertNull(soundCloudDownloadUrl("https://cf-media.sndcdn.com.example.com/song"))

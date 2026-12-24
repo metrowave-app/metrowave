@@ -141,6 +141,34 @@ internal object SoundCloudAccount {
         if (token == Settings.shared.soundCloudSession) refreshLibrary()
     }
 
+    // Following goes through the website's API, which is the one the browser oauth_token belongs to.
+    suspend fun isFollowing(
+        token: String,
+        artistId: String,
+    ): Boolean {
+        val session = webSession(token)
+        val me = session.get("$SOUNDCLOUD_WEB_API/me") as? JsonObject
+        val myId = me?.let(::soundCloudUserId) ?: error("Invalid SoundCloud profile")
+        val userId = session.resolveUserId(artistId)
+        return session.collection("/users/$myId/followings?limit=200").any { soundCloudUserId(it) == userId }
+    }
+
+    suspend fun setFollowing(
+        token: String,
+        artistId: String,
+        following: Boolean,
+    ) {
+        val session = webSession(token)
+        val userId = session.resolveUserId(artistId)
+        check(token == Settings.shared.soundCloudSession)
+        session.updateFollowing(userId, following)
+    }
+
+    private suspend fun webSession(token: String): Session {
+        check(tokenPattern.matches(token))
+        return Session(SOUNDCLOUD_WEB_API, token, webClientId = soundCloudAccountWebClientId())
+    }
+
     suspend fun playlistTracks(
         token: String,
         playlist: AccountPlaylist,
@@ -297,6 +325,22 @@ internal object SoundCloudAccount {
             }
         }
 
+        suspend fun resolveUserId(artistId: String): String {
+            val permalink = requireNotNull(soundCloudUrl(artistId, SoundCloudKind.ARTIST))
+            val url = URLBuilder(Url("$origin/resolve")).apply { parameters.append("url", permalink) }.build()
+            val user = get(url.toString(), followResolveRedirect = true) as? JsonObject
+            return user?.let(::soundCloudUserId) ?: error("Invalid SoundCloud profile")
+        }
+
+        suspend fun updateFollowing(
+            userId: String,
+            following: Boolean,
+        ) {
+            check(origin == SOUNDCLOUD_WEB_API)
+            val response = request("$origin/me/followings/$userId", if (following) HttpMethod.Post else HttpMethod.Delete)
+            if (!response.status.isSuccess()) throw ApiFailure(response.status.value)
+        }
+
         suspend fun updateLike(
             id: String,
             liked: Boolean,
@@ -427,6 +471,11 @@ internal fun soundCloudDownloadTrackId(track: JsonObject): String? {
     }
     return soundCloudAccountTrackId(track)
 }
+
+internal fun soundCloudUserId(user: JsonObject): String? =
+    (user.text("id") ?: user.text("urn"))
+        ?.removePrefix("soundcloud:users:")
+        ?.takeIf { it.isNotEmpty() && it.all { char -> char in '0'..'9' } }
 
 internal fun soundCloudAccountTrackId(track: JsonObject): String? {
     if (track.text("kind")?.let { it != "track" } == true) return null

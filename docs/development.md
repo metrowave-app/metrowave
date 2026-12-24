@@ -415,6 +415,10 @@ The SoundCloud Home adds **Forgotten favorites** and **This time last year** fro
 
 On Android, a queued song whose stream fails to load because of the network is tried again for up to a minute, sooner when the network changes. Pausing or choosing another song stops the retries. The error appears only after they run out.
 
+### Following SoundCloud profiles
+
+With a SoundCloud account connected, Subscribe on a SoundCloud profile follows it on that account and Unsubscribe unfollows it. A refused request leaves the button unchanged and shows an error. Without an account, the subscription is saved on this device only.
+
 ### SoundCloud client ID
 
 SoundCloud requests use the public client ID of its website. When SoundCloud rotates it, a request that fails with HTTP 401 looks up the current ID and retries once. A failed SoundCloud track does not count toward the YouTube extraction cooldown.
