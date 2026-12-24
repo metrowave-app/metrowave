@@ -28,12 +28,14 @@ import com.metrolist.shared.api.isSoundCloudTrackId
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.IncompleteAudioDownloadException
+import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.storage.DownloadedPlaylists
 import com.metrolist.shared.storage.trackedDownloadPlaylistId
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.WebPoTokenHealth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -271,15 +273,30 @@ class SongDownloadManager(
                     resolve = { refresh -> withAudioDownloadControl(task.control) { resolve(song, refresh) } },
                     isCancelled = { task.control.isCancelled },
                 ) { resource ->
-                    audioCacheManager.downloadSong(
-                        song = song,
-                        resource = resource,
-                        control = task.control,
-                    ) { downloadedBytes, totalBytes ->
-                        task.downloadedBytes = downloadedBytes
-                        task.totalBytes = totalBytes
-                        publishProgress(task)
-                        showAggregateNotification()
+                    try {
+                        audioCacheManager.downloadSong(
+                            song = song,
+                            resource = resource,
+                            control = task.control,
+                        ) { downloadedBytes, totalBytes ->
+                            task.downloadedBytes = downloadedBytes
+                            task.totalBytes = totalBytes
+                            publishProgress(task)
+                            showAggregateNotification()
+                        }
+                    } catch (error: DownloadTransferException) {
+                        if (!task.control.isCancelled) {
+                            error.findPlaybackHttpStatusCode()?.takeIf { it in 400..599 }?.let { status ->
+                                GlobalYouTubeRepository.streamResolver?.reportPlaybackFailure(
+                                    resource.videoId,
+                                    resource.clientName,
+                                    status,
+                                    resource.profileId,
+                                    song.toContentHints().forAudioDownload(),
+                                )
+                            }
+                        }
+                        throw error
                     }
                 }
                 synchronized(queueLock) {
@@ -452,7 +469,7 @@ class SongDownloadManager(
     ): PlaybackResource? {
         val resolver = GlobalYouTubeRepository.streamResolver ?: return null
         val hints =
-            song.toContentHints().forAudioDownload(preferSabr = refresh).let {
+            song.toContentHints().forAudioDownload(preferSabr = refresh && !WebPoTokenHealth.tokensRejected()).let {
                 // SoundCloud mostly streams over HLS, which the download joins into one file.
                 if (isSoundCloudTrackId(song.id)) {
                     it.withStreamCapabilities(allowHls = true, allowSabr = true, allowBoundedRange = true)
@@ -646,7 +663,7 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
 
 internal fun trackablePlaylistId(playlistId: String): String? = trackedDownloadPlaylistId(playlistId)
 
-private const val DOWNLOAD_RESOURCE_ATTEMPTS = 2
+private const val DOWNLOAD_RESOURCE_ATTEMPTS = 3
 
 internal fun pendingPlaylistDownloads(
     songs: List<SongItem>,

@@ -1346,13 +1346,7 @@ class MusicService :
             failure.category.takeUnless { it == PlaybackFailureCategory.UNKNOWN }
                 ?: lastHttpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
                 ?: lastFailure.media3PlaybackFailureCategory()
-        val excludedProfiles =
-            PlaybackRecoveryPolicy
-                .recoveryExclusions(
-                    failureCategory,
-                    failedResource,
-                    failure.playbackPositionMs,
-                ).toMutableSet()
+        val excludedProfiles = mutableSetOf<String>()
         var budget =
             (streamRecoveryBudget ?: PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime()))
                 .forPlaybackFailure(failure.playbackPositionMs, SystemClock.elapsedRealtime(), failureCategory)
@@ -1383,7 +1377,8 @@ class MusicService :
                 )
             budget = decision.budget
             if (decision.action == PlaybackRecoveryAction.NONE) break
-            excludedProfiles += PlaybackRecoveryPolicy.recoveryExclusions(failureCategory, failedResource, failure.playbackPositionMs)
+            excludedProfiles +=
+                PlaybackRecoveryPolicy.recoveryExclusions(failureCategory, failedResource, failure.playbackPositionMs, decision.action)
             PlaybackEventLog.info(
                 kind = PlaybackEventKind.RECOVERY,
                 message = "Trying Android playback recovery action ${decision.action}.",
@@ -1402,10 +1397,12 @@ class MusicService :
 
             failedResource
                 ?.takeIf {
-                    decision.action == PlaybackRecoveryAction.RETRY_CLIENT ||
-                        failureCategory == PlaybackFailureCategory.CDN_FORBIDDEN ||
-                        failureCategory == PlaybackFailureCategory.SABR_PROTOCOL ||
-                        failureCategory == PlaybackFailureCategory.SABR_ATTESTATION
+                    decision.action != PlaybackRecoveryAction.RELOAD_PLAYER_CONFIG && (
+                        decision.action == PlaybackRecoveryAction.RETRY_CLIENT ||
+                            failureCategory == PlaybackFailureCategory.CDN_FORBIDDEN ||
+                            failureCategory == PlaybackFailureCategory.SABR_PROTOCOL ||
+                            failureCategory == PlaybackFailureCategory.SABR_ATTESTATION
+                    )
                 }?.let { resource ->
                     streamResolver.reportPlaybackFailure(
                         videoId = videoId,
@@ -1559,7 +1556,10 @@ class MusicService :
                     PlaybackRecoveryBudget
                         .starting(
                             SystemClock.elapsedRealtime(),
-                        ).copy(urlRefreshesRemaining = budget.urlRefreshesRemaining)
+                        ).copy(
+                            urlRefreshesRemaining = budget.urlRefreshesRemaining,
+                            playerConfigReloaded = budget.playerConfigReloaded,
+                        )
                 return
             }
         }
@@ -1912,8 +1912,8 @@ class MusicService :
                         }
                 }
                 var budget = PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime())
-                while (budget.canStart(SystemClock.elapsedRealtime())) {
-                    if (!canCommitSelection()) return@withQueueLoading false
+                // Prepare the resolved replacement even when it consumed the final recovery request.
+                while (canCommitSelection()) {
                     val currentQueueSong =
                         selectionQueueSong(stagedQueueReplacement = stagedShouldCommit != null, sourceSong = sourceSong) {
                             player.songQueue.value
@@ -1944,6 +1944,7 @@ class MusicService :
                             urlRecoveryBudget =
                                 PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime()).copy(
                                     urlRefreshesRemaining = budget.urlRefreshesRemaining,
+                                    playerConfigReloaded = budget.playerConfigReloaded,
                                 )
                         }
                         return@withQueueLoading true
@@ -1978,19 +1979,23 @@ class MusicService :
                             category = category,
                             budget = budget,
                             nowMs = SystemClock.elapsedRealtime(),
+                            resource = resource,
+                            positionMs = playbackPosition,
                         )
                     budget = decision.budget
                     val action = decision.action
                     if (action == PlaybackRecoveryAction.NONE) break
 
                     if (
-                        action == PlaybackRecoveryAction.RETRY_CLIENT ||
-                        (
-                            currentFailure.isMediaTransportFailure() &&
+                        action != PlaybackRecoveryAction.RELOAD_PLAYER_CONFIG && (
+                            action == PlaybackRecoveryAction.RETRY_CLIENT ||
                                 (
-                                    category == PlaybackFailureCategory.CDN_FORBIDDEN ||
-                                        category == PlaybackFailureCategory.SABR_PROTOCOL ||
-                                        category == PlaybackFailureCategory.SABR_ATTESTATION
+                                    currentFailure.isMediaTransportFailure() &&
+                                        (
+                                            category == PlaybackFailureCategory.CDN_FORBIDDEN ||
+                                                category == PlaybackFailureCategory.SABR_PROTOCOL ||
+                                                category == PlaybackFailureCategory.SABR_ATTESTATION
+                                        )
                                 )
                         )
                     ) {

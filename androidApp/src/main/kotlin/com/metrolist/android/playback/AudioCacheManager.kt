@@ -36,11 +36,13 @@ import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.network.sharedOkHttpClient
+import com.metrolist.shared.playback.PlaybackHttpStatusCarrier
 import com.metrolist.shared.playback.PlaybackPreCache
 import com.metrolist.shared.playback.canReuseCachedAudio
 import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
+import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.storage.audioCacheBudget
@@ -189,6 +191,7 @@ internal suspend fun <T : Any> downloadWithRangeFallback(
     single: suspend () -> T,
     onRangeFailure: (Exception) -> Unit = {},
 ): T {
+    var rangeHttpStatus: Int? = null
     val ranged =
         try {
             range()
@@ -197,11 +200,24 @@ internal suspend fun <T : Any> downloadWithRangeFallback(
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             if (control?.isCancelled == true) throw e
+            rangeHttpStatus = e.findPlaybackHttpStatusCode()?.takeIf { it in 400..599 }
             onRangeFailure(e)
             null
         }
     if (ranged == null && control?.isCancelled == true) error("Download cancelled")
-    return ranged ?: single()
+    return ranged ?: try {
+        single()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
+        if (control?.isCancelled == true) throw e
+        val status = rangeHttpStatus
+        if (status != null && e.findPlaybackHttpStatusCode() == null) {
+            throw DownloadHttpStatusException(status, e)
+        }
+        throw e
+    }
 }
 
 internal suspend fun <T> withCancellableAudioCall(
@@ -1218,7 +1234,7 @@ class AudioCacheManager(
         }
         val spaceBudget = DownloadSpaceBudget(MIN_FREE_SPACE_BYTES) { tempFile.parentFile?.usableSpace ?: 0L }
         return withCancellableAudioCall(client.newCall(buildRequest(resource, boundedRange)), control) { response ->
-            if (!response.isSuccessful) error("HTTP ${response.code}")
+            if (!response.isSuccessful) throw DownloadHttpStatusException(response.code)
             val body = response.body
             val responseMimeType = body.contentType()?.toString()?.substringBefore(';')
             val detectedMimeType =
@@ -1387,7 +1403,7 @@ class AudioCacheManager(
             try {
                 return withCancellableAudioCall(client.newCall(buildRequest(resource, "bytes=$start-$end")), control) { response ->
                     transportFailure = false
-                    if (response.code != 206) error("HTTP ${response.code}")
+                    if (response.code != 206) throw DownloadHttpStatusException(response.code)
                     val body = response.body
                     val expectedBytes = end - start + 1
                     val contentRange = response.header("Content-Range") ?: error("Missing Content-Range")
@@ -1810,6 +1826,12 @@ class AudioCacheManager(
 internal class DownloadTransferException(
     cause: Exception,
 ) : Exception(cause.message, cause)
+
+private class DownloadHttpStatusException(
+    override val playbackHttpStatusCode: Int,
+    cause: Exception? = null,
+) : IOException("Audio download returned HTTP $playbackHttpStatusCode", cause),
+    PlaybackHttpStatusCarrier
 
 class AudioDownloadControl {
     private enum class State { ACTIVE, PAUSED, CANCELLED }
