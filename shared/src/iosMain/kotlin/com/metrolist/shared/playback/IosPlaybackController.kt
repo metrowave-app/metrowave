@@ -18,6 +18,8 @@ import com.metrolist.shared.model.buildRadioQueueRecommendations
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.selectRadioQueueChip
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
+import com.metrolist.shared.playback.sponsorblock.SponsorBlockSkips
+import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -506,6 +508,18 @@ internal class IosPlaybackController(
         scope.launch {
             combine(player.currentSong, player.currentPosition, player.isPlaying) { _, _, _ -> Unit }
                 .collect { updatePodcastProgress() }
+        }
+        scope.launch {
+            observeSponsorBlockSkipping(
+                currentSong = player.currentSong,
+                currentPosition = player.currentPosition,
+                duration = player.duration,
+                isPlaying = player.isPlaying,
+                enabled = snapshotFlow { Settings.shared.sponsorBlockEnabled },
+                canSeek = { Settings.shared.sponsorBlockEnabled && !guestLocked && pendingPlayback.value == null },
+                seekTo = ::seekTo,
+                onSkipped = SponsorBlockSkips::report,
+            )
         }
         scope.launch {
             observePlaybackCheckpoints(player.isPlaying, snapshotFlow { Settings.shared.persistentQueue }) {

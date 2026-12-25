@@ -2,10 +2,23 @@ package com.metrolist.shared.playback.sponsorblock
 
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+
+/** Skips reported by hosts whose interface lives apart from their player, such as iOS. */
+object SponsorBlockSkips {
+    private val mutableEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val events: SharedFlow<Unit> = mutableEvents.asSharedFlow()
+
+    fun report() {
+        mutableEvents.tryEmit(Unit)
+    }
+}
 
 suspend fun observeSponsorBlockSkipping(
     currentSong: StateFlow<SongItem?>,
