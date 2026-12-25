@@ -988,38 +988,38 @@ internal class AutomotiveMediaLibrary(
                     AutomotiveAutoPlaylist.fromId(pinned.id)?.let { autoPlaylistSongs(it) }.orEmpty()
                 }
             }.let(::filterSongs)
-        val remoteId =
+        val playlistPage =
             when (pinned.source) {
-                AutomotivePlaylistSource.YOUTUBE -> {
-                    pinned.id
-                }
-
-                AutomotivePlaylistSource.LOCAL -> {
-                    database
-                        .dao()
-                        .playlist(pinned.id)
-                        .first()
-                        ?.playlist
-                        ?.let(::automotiveStoredPlaylistMediaId)
-                        ?.let(AutomotiveMediaIds::youtubePlaylistId)
-                }
-
-                AutomotivePlaylistSource.AUTO -> {
-                    null
-                }
+                AutomotivePlaylistSource.YOUTUBE -> remainingPlaylistPage(pinned.id)
+                AutomotivePlaylistSource.LOCAL -> storedPlaylistPage(AutomotiveMediaIds.localPlaylist(pinned.id))
+                AutomotivePlaylistSource.AUTO -> null
             }
         return AutomotivePinnedPlaylistQueue(
             title = pinned.title,
             songs = songs,
             shuffle = shuffle,
-            playlistPage =
-                remoteId
-                    ?.let { remotePlaylists[it.removePrefix("VL")] }
-                    ?.takeIf { it.identity == currentHomeIdentity() }
-                    ?.page
-                    ?.takeIf { isNetworkConnected() && it.hasMore },
+            playlistPage = playlistPage,
         )
     }
+
+    // The unloaded part of a synced playlist, without which a queue ends at the songs browsed so far.
+    private suspend fun storedPlaylistPage(parentId: String): PlaylistPage? {
+        val playlistId = AutomotiveMediaIds.localPlaylistId(parentId) ?: return null
+        return database
+            .dao()
+            .playlist(playlistId)
+            .first()
+            ?.playlist
+            ?.let(::automotiveStoredPlaylistMediaId)
+            ?.let(AutomotiveMediaIds::youtubePlaylistId)
+            ?.let(::remainingPlaylistPage)
+    }
+
+    private fun remainingPlaylistPage(playlistId: String): PlaylistPage? =
+        remotePlaylists[playlistId.removePrefix("VL")]
+            ?.takeIf { it.identity == currentHomeIdentity() }
+            ?.page
+            ?.takeIf { isNetworkConnected() && it.hasMore }
 
     suspend fun resolveAddition(mediaItem: MediaItem): List<SongItem> =
         resolvePinnedPlaylist(mediaItem)?.let { pinned ->
@@ -1040,7 +1040,11 @@ internal class AutomotiveMediaLibrary(
                 children(parent, 0, PINNED_PLAYLIST_INITIAL_SONGS)
                     .firstOrNull { AutomotiveMediaIds.songId(it.mediaId) != null } ?: return null
             val queue = resolveSongQueue(firstSong, random) ?: return null
-            return queue.copy(startIndex = random.nextInt(queue.songs.size), shuffle = true)
+            return queue.copy(
+                startIndex = random.nextInt(queue.songs.size),
+                shuffle = true,
+                playlistPage = queue.playlistPage ?: storedPlaylistPage(parent),
+            )
         }
         val selection = AutomotiveMediaIds.browseSong(mediaItem.mediaId)
         if (selection?.parentId == AutomotiveMediaIds.SONGS) {
