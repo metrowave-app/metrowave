@@ -1,0 +1,31 @@
+name: Attach IPA to a release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Build iOS run that produced the IPA'
+        required: true
+      tag:
+        description: 'Existing release tag, for example v1.0.0'
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  attach:
+    name: Upload MetroWave.ipa
+    runs-on: ubuntu-latest
+    steps:
+      - name: Upload the IPA
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh run download "$RUN_ID" --name Metrolist-iOS-IPA --dir ipa
+          mv ipa/Metrolist.ipa MetroWave.ipa
+          gh release upload "$TAG" MetroWave.ipa
