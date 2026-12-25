@@ -31,6 +31,8 @@ internal sealed interface MobileRoute {
 
     data object Statistics : MobileRoute
 
+    data object Recognition : MobileRoute
+
     data class Integrations(
         val initialPage: SettingsPageId? = null,
     ) : MobileRoute
@@ -340,6 +342,7 @@ internal val MobileRoute.motionScreen: Screen
             is MobileRoute.Settings -> Screen.Settings
             MobileRoute.History -> Screen.History
             MobileRoute.Statistics -> Screen.Statistics
+            MobileRoute.Recognition -> Screen.Recognition
             is MobileRoute.Integrations -> initialPage?.let { Screen.SettingsPage(it) } ?: Screen.Integrations
             is MobileRoute.ListenTogether -> Screen.ListenTogether
             is MobileRoute.Login -> if (isSwitchingChannel) Screen.SwitchChannel else Screen.Login

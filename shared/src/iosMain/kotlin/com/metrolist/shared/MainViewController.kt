@@ -70,6 +70,7 @@ import com.metrolist.shared.playlist.removeStoredPlaylistCover
 import com.metrolist.shared.playlist.setStoredPlaylistCover
 import com.metrolist.shared.playlist.storeIosPlaylistCover
 import com.metrolist.shared.playlist.uploadStoredPlaylistCover
+import com.metrolist.shared.recognition.IosRecognitionScreen
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -465,6 +466,9 @@ fun MetrolistIOSApp() {
                         }
                     },
                     database = database,
+                    recognitionContent = { onBack, onSearch, modifier, bottomPadding ->
+                        IosRecognitionScreen(database, playbackController, onBack, onSearch, modifier, bottomPadding)
+                    },
                     initialSettingsPage = initialSettingsPage,
                     playbackController = playbackController,
                     listenTogetherManager = listenTogetherManager,

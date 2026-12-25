@@ -6,10 +6,8 @@ package com.metrolist.shared.ui.mobile
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -144,7 +142,6 @@ import com.metrolist.shared.generated.resources.lastfm_session_expired_title
 import com.metrolist.shared.generated.resources.library
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.listen_together
-import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
@@ -154,6 +151,7 @@ import com.metrolist.shared.generated.resources.playback_error_no_playable_strea
 import com.metrolist.shared.generated.resources.playback_error_unable_to_play_link
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.queued_downloads
+import com.metrolist.shared.generated.resources.recognize_music
 import com.metrolist.shared.generated.resources.remove_recent_search_item_action
 import com.metrolist.shared.generated.resources.removed_downloads
 import com.metrolist.shared.generated.resources.retry
@@ -241,7 +239,6 @@ import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackControllerPlayerSession
-import com.metrolist.shared.ui.playback.PlaybackUiState
 import com.metrolist.shared.ui.player.LocalPlayerPlatform
 import com.metrolist.shared.ui.player.PlayerScreen
 import com.metrolist.shared.ui.player.collectWhilePlayerActive
@@ -337,6 +334,14 @@ fun MobileApp(
     onRemovePlaylistDownloads: suspend (String, List<String>) -> Int,
     iosSettingsPageContent: @Composable (SettingsPageId, onDownloads: () -> Unit) -> Unit,
     formatHistoryMonth: (Long) -> String,
+    recognitionContent: (
+        @Composable (
+            onBack: () -> Unit,
+            onSearch: (String) -> Unit,
+            modifier: Modifier,
+            bottomPadding: Dp,
+        ) -> Unit
+    )? = null,
     oauthCallbackUrls: Flow<String> = emptyFlow(),
     initialSettingsPage: SettingsPageId? = null,
     spotifyLogin: SpotifyLoginContent? = null,
@@ -930,6 +935,15 @@ fun MobileApp(
                                             )
                                         }
                                     }
+                                    if (recognitionContent != null) {
+                                        IconButton(onClick = { open(MobileRoute.Recognition) }, shapes = IconButtonDefaults.shapes()) {
+                                            Icon(
+                                                MetrolistIcons.Rounded.Mic,
+                                                contentDescription = stringResource(Res.string.recognize_music),
+                                                modifier = Modifier.size(24.dp),
+                                            )
+                                        }
+                                    }
                                     if (Settings.shared.listenTogetherEnabled) {
                                         IconButton(onClick = { open(MobileRoute.ListenTogether()) }, shapes = IconButtonDefaults.shapes()) {
                                             Icon(
@@ -1330,6 +1344,19 @@ fun MobileApp(
                                         modifier = Modifier.padding(32.dp),
                                     )
                                 }
+                            }
+
+                            MobileRoute.Recognition -> {
+                                recognitionContent?.invoke(
+                                    ::back,
+                                    { query ->
+                                        selectTab(MobileRoute.Search)
+                                        searchViewModel.onQueryChange(query)
+                                        searchViewModel.searchQuery(query)
+                                    },
+                                    Modifier.fillMaxSize().padding(routePadding),
+                                    playerContentPadding,
+                                )
                             }
 
                             MobileRoute.History -> {
