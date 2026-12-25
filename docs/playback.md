@@ -10,7 +10,7 @@ Room guests and Device Connect followers do not change the host queue after a lo
 
 Android and desktop begin bounded SABR recovery when the producer fails, while buffered audio can still play. Replacements warm up muted and follow the current position before handoff. A token-backed session that remains attestation pending after its first response fails early and excludes that profile through the same recovery policy.
 
-On Android, a permanent audio focus loss leaves playback paused, with the screen on or off, until the listener presses Play. Another source took over, such as a car's radio or USB stick, and the app must not take the audio back. Transient losses such as navigation prompts and calls still resume through Media3.
+On Android, a permanent audio focus loss leaves playback paused, with the screen on or off, until the listener presses Play. Another source took over, such as a car's radio or USB stick, and the app must not take the audio back. Transient losses such as navigation prompts and calls still resume through Media3.\n\nFor 10 seconds after a Bluetooth audio output or Android Auto connects, Android ignores a car's Play unless playback was still running when it was disconnected. A driver who left the car on radio keeps the radio; pressing Play later works as usual.
 
 On Android, an offload AudioTrack that stops advancing its playback head after entering offload sleep is switched to PCM after two seconds. The 12-second playback watchdog remains the fallback for other output stalls.
 

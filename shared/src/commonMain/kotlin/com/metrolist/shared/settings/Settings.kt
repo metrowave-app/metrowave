@@ -445,6 +445,7 @@ class Settings(
     var promptContinuePlayback by preference(PromptContinuePlaybackKey, false)
     var pendingContinuePlayback by preference(PendingContinuePlaybackKey, false)
     var persistentShuffleAcrossQueues by preference(false)
+    var resumeOnCarConnect by preference(false)
     var useLegacyShuffle by preference(UseLegacyShuffleKey, true)
     var rememberShuffleAndRepeat by preference(true)
     var shuffleEnabled by preference(false)

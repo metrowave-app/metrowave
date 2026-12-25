@@ -6,6 +6,8 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
 import android.database.ContentObserver
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Uri
@@ -17,11 +19,13 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.C
@@ -375,6 +379,13 @@ class MusicService :
 
     private lateinit var audioManager: AudioManager
     private val pauseOnMute = PauseOnMuteController()
+    private val carAutoPlayGuard = CarAutoPlayGuard(SystemClock::elapsedRealtime)
+    private val carOutputCallback =
+        object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+                if (addedDevices.any(::isWirelessAudioOutput)) carAutoPlayGuard.onCarConnected()
+            }
+        }
     private val volumeMuteObserver =
         object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(
@@ -552,6 +563,7 @@ class MusicService :
             .restorePersistedAccounts()
 
         registerVolumeMuteObserver()
+        registerCarOutputCallback()
         observeAndroidAutoConnection()
         setupMediaSession()
         observePlaybackEvents()
@@ -610,7 +622,10 @@ class MusicService :
     private fun observeAndroidAutoConnection() {
         serviceScope.launch {
             val disconnectState = AndroidAutoDisconnectState()
+            var previousType: Int? = null
             androidAutoConnectionTypes(this@MusicService).collect { type ->
+                if (type == CAR_CONNECTION_PROJECTION && previousType != type) carAutoPlayGuard.onCarConnected()
+                previousType = type
                 if (disconnectState.onConnectionTypeChanged(
                         type,
                         isRemotePlayback = castManager.state.value.isConnected || AndroidDeviceConnect.manager.remote.isFollowing,
@@ -619,7 +634,9 @@ class MusicService :
                     automotivePlaybackRequestGate.cancelPendingRequests()
                     pauseOnMute.cancelResume()
                     // Pause even after focus loss so a pending transient recovery cannot restart on the phone speaker.
+                    val wasPlaying = player.wantsPlayback
                     player.pause()
+                    if (wasPlaying) Settings.shared.resumeOnCarConnect = true
                 }
             }
         }
@@ -648,6 +665,21 @@ class MusicService :
         )
         handleDeviceVolumeChanged()
     }
+
+    private fun registerCarOutputCallback() {
+        // A car's Play can start this service and arrive before the callback reports the connected outputs.
+        if (audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any(::isWirelessAudioOutput)) {
+            carAutoPlayGuard.onCarConnected()
+        }
+        audioManager.registerAudioDeviceCallback(carOutputCallback, Handler(Looper.getMainLooper()))
+    }
+
+    private fun blocksCarAutoPlay(player: Player): Boolean =
+        carAutoPlayGuard.blocksPlay(player.playWhenReady, Settings.shared.resumeOnCarConnect)
+
+    private fun isCarPlayButton(intent: Intent): Boolean =
+        IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)?.keyCode ==
+            KeyEvent.KEYCODE_MEDIA_PLAY
 
     private fun handleDeviceVolumeChanged() {
         val muted =
@@ -3047,6 +3079,7 @@ class MusicService :
         castManager.closeImmediately()
         serviceScope.cancel()
         contentResolver.unregisterContentObserver(volumeMuteObserver)
+        audioManager.unregisterAudioDeviceCallback(carOutputCallback)
     }
 
     private data class PlaybackFetchResult(
@@ -3089,17 +3122,18 @@ class MusicService :
             controllerInfo: MediaSession.ControllerInfo,
             intent: Intent,
         ): Boolean =
-            handlePausedNotificationDismissal(
-                intent = intent,
-                scope = serviceScope,
-                canEnd = { canEndForNotificationDismissal(session) },
-                checkpoint = { saveFinalPlaybackState()?.join() },
-                endService = {
-                    foregroundStartCleanupJob?.cancel()
-                    running.value = false
-                    pauseAllPlayersAndStopSelf()
-                },
-            ) || super.onMediaButtonEvent(session, controllerInfo, intent)
+            (isCarPlayButton(intent) && blocksCarAutoPlay(session.player)) ||
+                handlePausedNotificationDismissal(
+                    intent = intent,
+                    scope = serviceScope,
+                    canEnd = { canEndForNotificationDismissal(session) },
+                    checkpoint = { saveFinalPlaybackState()?.join() },
+                    endService = {
+                        foregroundStartCleanupJob?.cancel()
+                        running.value = false
+                        pauseAllPlayersAndStopSelf()
+                    },
+                ) || super.onMediaButtonEvent(session, controllerInfo, intent)
 
         override fun onConnectAsync(
             session: MediaSession,
@@ -3195,6 +3229,11 @@ class MusicService :
             playerCommand: Int,
         ): Int {
             if (AndroidListenTogetherManager.isGuestPlaybackLocked && isGuestRestrictedPlayerCommand(playerCommand)) {
+                return SessionError.ERROR_PERMISSION_DENIED
+            }
+            if (playerCommand == Player.COMMAND_PLAY_PAUSE && controller.packageName in CAR_CONTROLLER_PACKAGES &&
+                blocksCarAutoPlay(session.player)
+            ) {
                 return SessionError.ERROR_PERMISSION_DENIED
             }
             if (playerCommand in

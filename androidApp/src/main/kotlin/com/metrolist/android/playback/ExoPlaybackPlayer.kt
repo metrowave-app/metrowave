@@ -735,6 +735,9 @@ class ExoPlaybackPlayer(
                 if (source !== exo || controllerClock != null) return
                 syncNextPlayback()
                 _wantsPlayback.value = playWhenReady
+                // Only a disconnection may leave playback to resume when the car connects again.
+                Settings.shared.resumeOnCarConnect =
+                    playWhenReady || reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
                 recordPlaybackState("Android playback intent changed.", mapOf("playWhenReadyReason" to reason.toString()))
             }
 
