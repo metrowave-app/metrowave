@@ -34,7 +34,7 @@ Keep playback ownership in the service. Screen, activity and rendering visibilit
 
 Android Auto projection disconnection pauses local playback and invalidates pending automotive playback requests. Initial disconnected state and unavailable provider results do not pause. Cast and Device Connect remote playback retain their own ownership.
 
-Audio-focus recovery belongs to the interrupted player, playback instance and queue request. It cannot resume a paused replacement. See [audio recovery](audio-processing.md#silence-and-recovery).
+Only Media3's transient audio-focus handling resumes playback by itself. See [error policy](playback.md#error-policy).
 
 When the task is removed, `stopMusicOnTaskClear` stops playback immediately after its final checkpoint. Otherwise, an idle service stops after one minute without playback demand. Returning to the activity, resuming, preparing a track, an established Cast connection, a pending or active room, or a connected Device Connect peer cancels that shutdown. Queue restoration finishes before the lifetime observer starts. `PlayerConnection` releases its application binding when the service requests shutdown and binds again for the next command. Paused metadata remains available in the connection.
 

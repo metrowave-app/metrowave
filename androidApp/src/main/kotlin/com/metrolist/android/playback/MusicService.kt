@@ -618,7 +618,7 @@ class MusicService :
                 ) {
                     automotivePlaybackRequestGate.cancelPendingRequests()
                     pauseOnMute.cancelResume()
-                    // Pause even after focus loss so its delayed recovery cannot restart on the phone speaker.
+                    // Pause even after focus loss so a pending transient recovery cannot restart on the phone speaker.
                     player.pause()
                 }
             }

@@ -70,7 +70,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -1971,16 +1970,6 @@ class ExoPlaybackPlayerTest {
     }
 
     @Test
-    fun screenOffFocusRecoveryRequiresScreenOffNoCallAndLocalPlayback() {
-        assertTrue(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_NORMAL, false, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(true, AudioManager.MODE_NORMAL, false, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_IN_CALL, false, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_IN_COMMUNICATION, false, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_RINGTONE, false, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_NORMAL, true, false))
-    }
-
-    @Test
     fun pendingSelectionIgnoresEventsFromTheRetiredPlayersClock() {
         val exo = underlyingPlayer()
         exo.setMediaItem(MediaItem.fromUri("file:///previous-song"))
@@ -2146,7 +2135,7 @@ class ExoPlaybackPlayerTest {
     }
 
     @Test
-    fun disconnectPauseStopsBothPlayersAndCancelsPendingFocusRecovery() {
+    fun disconnectPauseStopsBothPlayersAfterFocusLoss() {
         shadowOf(RuntimeEnvironment.getApplication().getSystemService(PowerManager::class.java)).turnScreenOn(false)
         val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
         ExoPlaybackPlayer::class.java
@@ -2161,8 +2150,6 @@ class ExoPlaybackPlayerTest {
                 it.get(player) as Player.Listener
             }
         listener.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)
-        val focusRecovery = ExoPlaybackPlayer::class.java.getDeclaredField("pendingFocusRecovery").apply { isAccessible = true }
-        assertNotNull(focusRecovery.get(player))
 
         player.pause()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
@@ -2172,82 +2159,23 @@ class ExoPlaybackPlayerTest {
     }
 
     @Test
-    fun screenOffFocusRecoveryDoesNotInterruptAnotherMusicApp() = verifyScreenOffFocusRecovery(otherMusicActive = true)
-
-    @Test
-    fun screenOffFocusRecoveryRetainsRecoveryWithoutCompetingMusic() = verifyScreenOffFocusRecovery(otherMusicActive = false)
-
-    @Test
-    fun interruptedCallEndingBeforeRetryDoesNotTriggerScreenOffRecovery() =
-        verifyScreenOffFocusRecovery(otherMusicActive = false, modeAtLoss = AudioManager.MODE_IN_COMMUNICATION)
-
-    @Test
-    fun newCallDuringTheRetryWindowStillPreventsScreenOffRecovery() =
-        verifyScreenOffFocusRecovery(otherMusicActive = false, modeAtRetry = AudioManager.MODE_IN_COMMUNICATION)
-
-    private fun verifyScreenOffFocusRecovery(
-        otherMusicActive: Boolean,
-        modeAtLoss: Int = AudioManager.MODE_NORMAL,
-        modeAtRetry: Int = AudioManager.MODE_NORMAL,
-    ) {
+    fun permanentFocusLossStaysPausedWithTheScreenOff() {
         shadowOf(RuntimeEnvironment.getApplication().getSystemService(PowerManager::class.java)).turnScreenOn(false)
         val primary = underlyingPlayer()
-        primary.pause()
+        primary.playWhenReady = true
         shadowOf(Looper.getMainLooper()).idle()
-        ExoPlaybackPlayer::class.java.getDeclaredField("_wantsPlayback").let {
-            it.isAccessible = true
-            @Suppress("UNCHECKED_CAST")
-            (it.get(player) as MutableStateFlow<Boolean>).value = true
-        }
         val listener =
             ExoPlaybackPlayer::class.java.getDeclaredField("playbackListener").let {
                 it.isAccessible = true
                 it.get(player) as Player.Listener
             }
-        val audioManager = RuntimeEnvironment.getApplication().getSystemService(AudioManager::class.java)
-        audioManager.mode = modeAtLoss
+        primary.playWhenReady = false
         listener.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)
-        audioManager.mode = modeAtRetry
-        shadowOf(audioManager).setIsMusicActive(otherMusicActive)
 
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
 
-        assertEquals(
-            !otherMusicActive && modeAtLoss == AudioManager.MODE_NORMAL && modeAtRetry == AudioManager.MODE_NORMAL,
-            primary.playWhenReady,
-        )
-        audioManager.mode = AudioManager.MODE_NORMAL
-        player.pause()
-    }
-
-    @Test
-    fun delayedFocusRecoveryCannotResumeAReplacementPlayer() {
-        shadowOf(RuntimeEnvironment.getApplication().getSystemService(PowerManager::class.java)).turnScreenOn(false)
-        val interrupted = underlyingPlayer()
-        interrupted.playWhenReady = true
-        shadowOf(Looper.getMainLooper()).idle()
-        val listener =
-            ExoPlaybackPlayer::class.java.getDeclaredField("playbackListener").let {
-                it.isAccessible = true
-                it.get(player) as Player.Listener
-            }
-        listener.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)
-        val replacement = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
-        ExoPlaybackPlayer::class.java
-            .getDeclaredField("exo")
-            .apply { isAccessible = true }
-            .set(player, replacement)
-        try {
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-            assertFalse(replacement.playWhenReady)
-            assertFalse(player.wantsPlayback)
-        } finally {
-            ExoPlaybackPlayer::class.java
-                .getDeclaredField("exo")
-                .apply { isAccessible = true }
-                .set(player, interrupted)
-            replacement.release()
-        }
+        assertFalse(primary.playWhenReady)
+        assertFalse(player.wantsPlayback)
     }
 
     @Test

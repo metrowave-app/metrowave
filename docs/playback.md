@@ -10,7 +10,7 @@ Room guests and Device Connect followers do not change the host queue after a lo
 
 Android and desktop begin bounded SABR recovery when the producer fails, while buffered audio can still play. Replacements warm up muted and follow the current position before handoff. A token-backed session that remains attestation pending after its first response fails early and excludes that profile through the same recovery policy.
 
-The screen-off workaround retries audio focus only for local playback that lost focus in normal audio mode and is still in normal mode when the retry runs. A call or remote session cannot turn into an automatic retry just because it ends quickly. Explicit pause cancels a pending retry.
+On Android, a permanent audio focus loss leaves playback paused, with the screen on or off, until the listener presses Play. Another source took over, such as a car's radio or USB stick, and the app must not take the audio back. Transient losses such as navigation prompts and calls still resume through Media3.
 
 On Android, an offload AudioTrack that stops advancing its playback head after entering offload sleep is switched to PCM after two seconds. The 12-second playback watchdog remains the fallback for other output stalls.
 

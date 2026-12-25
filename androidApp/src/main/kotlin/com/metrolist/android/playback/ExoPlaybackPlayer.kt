@@ -7,7 +7,6 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
-import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
@@ -133,7 +132,6 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val PREPARATION_TIMEOUT_MS = 15_000L
-private const val SCREEN_OFF_FOCUS_RECOVERY_DELAY_MS = 800L
 private const val RELEASE_STATS_TIMEOUT_MS = 2_000L
 private const val MUSIC_VIDEO_TAG = "MusicVideo"
 private const val RESTART_CURRENT_ITEM_THRESHOLD_MS = 5_000L
@@ -393,17 +391,6 @@ internal fun effectivePlaybackVolume(
     audioOutputEnabled: Boolean,
 ): Float = if (audioOutputEnabled) userVolume else 0f
 
-internal fun shouldRecoverPlaybackAfterScreenOffFocusLoss(
-    isInteractive: Boolean,
-    audioMode: Int,
-    isCasting: Boolean,
-    isMusicActive: Boolean,
-): Boolean =
-    !isMusicActive &&
-        !isInteractive &&
-        audioMode == AudioManager.MODE_NORMAL &&
-        !isCasting
-
 @OptIn(ExperimentalSabrApi::class)
 class ExoPlaybackPlayer(
     context: Context,
@@ -414,8 +401,6 @@ class ExoPlaybackPlayer(
 ) : AndroidPlaybackPlayer {
     private val context = context.applicationContext
     private val powerManager = this.context.getSystemService(PowerManager::class.java)
-    private val focusRecoveryHandler = Handler(Looper.getMainLooper())
-    private var pendingFocusRecovery: Runnable? = null
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
     // Not tied to scope, so events queued during release() still reach the log.
@@ -748,7 +733,6 @@ class ExoPlaybackPlayer(
                 reason: Int,
             ) {
                 if (source !== exo || controllerClock != null) return
-                scheduleScreenOffFocusRecovery(_wantsPlayback.value, playWhenReady, reason)
                 syncNextPlayback()
                 _wantsPlayback.value = playWhenReady
                 recordPlaybackState("Android playback intent changed.", mapOf("playWhenReadyReason" to reason.toString()))
@@ -1065,7 +1049,6 @@ class ExoPlaybackPlayer(
         startPlaying: Boolean,
     ) {
         onPlaybackCommand()
-        cancelScreenOffFocusRecovery()
         requestCounter++
         outputRecoveryState = outputRecoveryState.cancelUserRecovery()
         playbackTransitions.clear()
@@ -1083,7 +1066,6 @@ class ExoPlaybackPlayer(
     }
 
     override fun setControllerPlayback(playback: DcLocalPlaybackState?) {
-        cancelScreenOffFocusRecovery()
         if (playback == null) {
             if (controllerClock == null) return
             _currentPosition.value = getRealtimePositionMs()
@@ -1115,7 +1097,6 @@ class ExoPlaybackPlayer(
 
     override fun pause() {
         onPlaybackCommand()
-        cancelScreenOffFocusRecovery()
         logCommand("pause")
         exo.pause()
         if (nextStarted) nextPlayer?.pause()
@@ -1124,7 +1105,6 @@ class ExoPlaybackPlayer(
 
     override fun resume() {
         onPlaybackCommand()
-        cancelScreenOffFocusRecovery()
         logCommand("resume")
         if (currentResource == null && retryPendingQueuePlayback()) return
         if (currentSong.value?.isLive == true) {
@@ -1139,7 +1119,6 @@ class ExoPlaybackPlayer(
 
     override fun stop() {
         onPlaybackCommand()
-        cancelScreenOffFocusRecovery()
         outputRecoveryState = outputRecoveryState.cancelUserRecovery()
         controllerClock = null
         displayVolumeState.value = _volume.value
@@ -1351,7 +1330,6 @@ class ExoPlaybackPlayer(
     }
 
     override fun cancelPendingQueuePlayback() {
-        cancelScreenOffFocusRecovery()
         requestCounter++
         outputRecoveryState = outputRecoveryState.cancelUserRecovery()
         playbackTransitions.clear()
@@ -1548,7 +1526,6 @@ class ExoPlaybackPlayer(
             }
 
     override fun release() {
-        cancelScreenOffFocusRecovery()
         a2dpMonitor.close()
         requestCounter++
         playbackTransitions.clear()
@@ -1586,48 +1563,6 @@ class ExoPlaybackPlayer(
                 scope.cancel()
             }
         }
-    }
-
-    private fun scheduleScreenOffFocusRecovery(
-        wasPlaybackRequested: Boolean,
-        playWhenReady: Boolean,
-        reason: Int,
-    ) {
-        cancelScreenOffFocusRecovery()
-        if (!wasPlaybackRequested || playWhenReady || reason != Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) return
-        val audioManager = context.getSystemService(AudioManager::class.java)
-        // Do not turn a real call or a remote session's focus loss into a screen-off retry.
-        if (audioManager.mode != AudioManager.MODE_NORMAL || isCasting()) return
-        val interruptedPlayer = exo
-        val interruptedInstance = currentInstance
-        val interruptedRequest = requestCounter
-        val recovery =
-            Runnable {
-                pendingFocusRecovery = null
-                if (exo !== interruptedPlayer || currentInstance != interruptedInstance ||
-                    requestCounter != interruptedRequest
-                ) {
-                    return@Runnable
-                }
-                if (interruptedPlayer.playWhenReady) return@Runnable
-                if (shouldRecoverPlaybackAfterScreenOffFocusLoss(
-                        powerManager.isInteractive,
-                        audioManager.mode,
-                        isCasting(),
-                        audioManager.isMusicActive,
-                    )
-                ) {
-                    recordPlaybackState("Android screen-off audio focus recovery requested.")
-                    interruptedPlayer.play()
-                }
-            }
-        pendingFocusRecovery = recovery
-        focusRecoveryHandler.postDelayed(recovery, SCREEN_OFF_FOCUS_RECOVERY_DELAY_MS)
-    }
-
-    private fun cancelScreenOffFocusRecovery() {
-        pendingFocusRecovery?.let(focusRecoveryHandler::removeCallbacks)
-        pendingFocusRecovery = null
     }
 
     private var activeVideoSurface: Any? = null
@@ -3229,7 +3164,6 @@ class ExoPlaybackPlayer(
         positionMs: Long = 0L,
         resumePlayback: Boolean = true,
     ) {
-        cancelScreenOffFocusRecovery()
         song ?: return
         cancelNextInternal()
         val startPositionMs = positionMs.coerceAtLeast(0L)
