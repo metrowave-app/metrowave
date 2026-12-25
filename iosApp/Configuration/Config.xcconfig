@@ -16,3 +16,6 @@ SDKROOT = iphoneos
 EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64
 TARGETED_DEVICE_FAMILY = 1,2
 ENABLE_USER_SCRIPT_SANDBOXING = NO
+// Sentry imports backtrace_async (iOS 15) weakly, Kotlin's platform.darwin does not. Without this the
+// linker keeps the required import and the app cannot start on iOS 14.
+OTHER_LDFLAGS = $(inherited) -Wl,-weak_reference_mismatches,weak

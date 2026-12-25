@@ -48,7 +48,7 @@ Kotlin and Objective-C exception handlers save a redacted report and pending mar
 
 iOS cannot safely present UI in a terminating process or restart itself. Native signals, Swift traps, watchdog/OOM termination and failures before entry require OS diagnostics or, on stable releases with consent, Sentry diagnostics. Nightlies never send Sentry reports. In-app updating is unavailable.
 
-The iOS 14 build pins Sentry Cocoa to the 8.x series. Its crash recorder uses the regular backtrace on iOS 14. IPA packaging rejects a required import of `_backtrace_async`, which is available starting with iOS 15.
+The iOS 14 build pins Sentry Cocoa to the 8.x series. Its crash recorder uses the regular backtrace on iOS 14. IPA packaging rejects a required import of `_backtrace_async`, which is available starting with iOS 15. Kotlin's `platform.darwin` bindings import it strongly, so `Config.xcconfig` tells the linker to resolve the mismatch as weak.
 
 ## Verification
 
