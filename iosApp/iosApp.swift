@@ -131,7 +131,7 @@ private func startSentryReporting() {
             }
             event.message = event.message.map { SentryMessage(formatted: redactDiagnostic($0.formatted)) }
             event.extra = event.extra?.mapValues(redactDiagnosticValue)
-            event.exceptions?.forEach { $0.value = $0.value.map(redactDiagnostic) }
+            event.exceptions?.forEach { $0.value = redactDiagnostic($0.value) }
             event.threads?.forEach { $0.name = $0.name.map(redactDiagnostic) }
             event.breadcrumbs?.forEach(redactBreadcrumb)
             return event
