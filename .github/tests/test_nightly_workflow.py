@@ -18,17 +18,12 @@ class NightlyWorkflowTest(unittest.TestCase):
     def test_triggers_permissions_and_build_dependencies(self):
         workflow = WORKFLOW.read_text()
         events = workflow.split('on:\n', 1)[1].split('\npermissions:', 1)[0]
-        self.assertEqual(['push', 'workflow_dispatch'], re.findall(r'^  (\w+):', events, re.MULTILINE))
-        self.assertIn('branches: [main]', events)
-        self.assertEqual(
-            ['docs/**', '**/*.md', 'fastlane/**', 'assets/**'],
-            re.findall(r"^      - '([^']+)'$", events, re.MULTILINE),
-        )
+        self.assertEqual(['workflow_dispatch'], re.findall(r'^  (\w+):', events, re.MULTILINE))
         self.assertIn('concurrency:\n  group: nightly\n  cancel-in-progress: true', workflow)
         self.assertIn('permissions:\n  contents: read', workflow)
         jobs = dict(re.findall(r'(?ms)^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)', workflow.split('jobs:\n', 1)[1]))
-        self.assertEqual({'version', 'notes', 'android', 'linux', 'windows', 'publish'}, jobs.keys())
-        self.assertIn('needs: [version, notes, android, linux, windows]', jobs['publish'])
+        self.assertEqual({'version', 'notes', 'android', 'publish'}, jobs.keys())
+        self.assertIn('needs: [version, notes, android]', jobs['publish'])
         self.assertIn("if: github.ref == 'refs/heads/main'", jobs['version'])
         self.assertNotIn('    if:', jobs['publish'])
         self.assertIn('contents: write', jobs['publish'])
@@ -38,7 +33,7 @@ class NightlyWorkflowTest(unittest.TestCase):
         self.assertIn('contents: read', jobs['notes'])
         self.assertNotIn('contents: write', jobs['notes'])
         self.assertNotIn('git/refs', workflow)
-        for job in ('android', 'linux', 'windows'):
+        for job in ('android',):
             self.assertIn('needs: version', jobs[job])
             self.assertIn('app-version: ${{ needs.version.outputs.value }}', jobs[job])
             self.assertIn('contents: read', jobs[job])
@@ -49,11 +44,8 @@ class NightlyWorkflowTest(unittest.TestCase):
             self.assertIn(option, android)
         for secret in ('KEYSTORE_PATH', 'KEYSTORE_PASSWORD', 'KEY_ALIAS', 'KEY_PASSWORD'):
             self.assertIn(f'{secret}: ${{{{ secrets.{secret}', android)
-        for job in ('linux', 'windows'):
-            self.assertIn('uses: ./.github/workflows/reusable-desktop-native.yml', jobs[job])
-            self.assertIn(f'platform: {job}-x64', jobs[job])
         downloads = re.findall(r'(?ms)uses: actions/download-artifact@[^\n]+\n        with:\n          name: ([^\n]+)', jobs['publish'])
-        self.assertEqual(['nightly-notes', 'nightly-android', 'desktop-native-linux-x64', 'desktop-native-windows-x64'], downloads)
+        self.assertEqual(['nightly-notes', 'nightly-android'], downloads)
         self.assertIn('fetch-depth: 0', jobs['notes'])
         self.assertIn('persist-credentials: false', jobs['notes'])
         for action in re.findall(r'uses: (actions/[^\s]+)', workflow):
@@ -80,36 +72,28 @@ class NightlyWorkflowTest(unittest.TestCase):
             capture_output=True, text=True,
         )
 
-    def test_exactly_three_named_assets_exclude_mapping_and_evidence(self):
+    def test_one_signed_apk_excludes_the_mapping(self):
         for invalid in (None, 'missing', 'extra', 'empty'):
             with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
-                for name, content in {
-                    'android/Metrolist.apk': b'signed apk',
-                    'android/Metrolist-KMP-mapping.txt': b'mapping',
-                    'linux/native.AppImage': b'linux',
-                    'windows/native.zip': b'windows',
-                }.items():
-                    path = root / 'artifacts' / name
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_bytes(content)
+                android = root / 'artifacts/android'
+                android.mkdir(parents=True)
+                (android / 'Metrolist.apk').write_bytes(b'signed apk')
+                (android / 'Metrolist-KMP-mapping.txt').write_bytes(b'mapping')
                 if invalid == 'missing':
-                    (root / 'artifacts/linux/native.AppImage').unlink()
+                    (android / 'Metrolist.apk').unlink()
                 elif invalid == 'extra':
-                    (root / 'artifacts/windows/extra.zip').write_bytes(b'extra')
+                    (android / 'extra.apk').write_bytes(b'extra')
                 elif invalid == 'empty':
-                    (root / 'artifacts/android/Metrolist.apk').write_bytes(b'')
+                    (android / 'Metrolist.apk').write_bytes(b'')
                 result = self.run_step('Prepare nightly assets', root)
                 if invalid:
                     self.assertNotEqual(0, result.returncode)
                     self.assertFalse((root / 'nightly-assets').exists())
                 else:
                     self.assertEqual(0, result.returncode, result.stderr)
-                    self.assertEqual({
-                        'Metrolist.apk': b'signed apk',
-                        'Metrolist-Desktop-linux-x64.AppImage': b'linux',
-                        'Metrolist-Desktop-windows.zip': b'windows',
-                    }, {p.name: p.read_bytes() for p in (root / 'nightly-assets').iterdir()})
+                    self.assertEqual({'MetroWave.apk': b'signed apk'},
+                                     {p.name: p.read_bytes() for p in (root / 'nightly-assets').iterdir()})
 
     def git(self, directory, *args):
         return subprocess.check_output(['git', *args], cwd=directory, text=True).strip()
@@ -205,9 +189,7 @@ class NightlyWorkflowTest(unittest.TestCase):
                 self.git(root, 'config', 'user.email', 'nightly@example.invalid')
                 self.git(root, 'config', 'user.name', 'Nightly test')
                 self.git(root, 'commit', '-q', '--allow-empty', '-m', 'source')
-                assets = ['Metrolist.apk',
-                          'Metrolist-Desktop-linux-x64.AppImage',
-                          'Metrolist-Desktop-windows.zip']
+                assets = ['MetroWave.apk']
                 (root / 'nightly-assets').mkdir()
                 for name in assets:
                     (root / 'nightly-assets' / name).write_bytes(b'package')
@@ -238,7 +220,7 @@ class NightlyWorkflowTest(unittest.TestCase):
                         state['exists'] = True
                         state['draft'] = '--draft=false' not in args
                         if not state['draft']:
-                            assert len(state['assets']) == 3
+                            assert len(state['assets']) == 1
                             assert '--notes-file' in args
                     elif args[:2] == ['release', 'delete-asset']:
                         assert state['draft']
