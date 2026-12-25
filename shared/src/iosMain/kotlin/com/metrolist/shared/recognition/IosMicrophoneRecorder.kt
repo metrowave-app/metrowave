@@ -47,7 +47,8 @@ internal suspend fun recordRecognitionSample(): ByteArray? {
                 uRL = NSURL.fileURLWithPath(path),
                 settings =
                     mapOf<Any?, Any>(
-                        "AVFormatIDKey" to kAudioFormatLinearPCM,
+                        // Int rather than UInt, so it reaches AVFoundation as an NSNumber.
+                        "AVFormatIDKey" to kAudioFormatLinearPCM.toInt(),
                         "AVSampleRateKey" to RECOGNITION_SAMPLE_RATE.toDouble(),
                         "AVNumberOfChannelsKey" to 1,
                         "AVLinearPCMBitDepthKey" to 16,
