@@ -107,3 +107,5 @@ For signed-out runs, use `-DinnerTubeSignedOut=true`. Upload probes need a new f
 ## Backend verification
 
 Run affected [platform checks](checks.md#platform-checks). Relevant suites include `SabrInputStreamTest`, `SabrPlaybackStreamsTest`, `SabrAudioFetchTest`, `DefaultStreamResolverTest` and the repository/parser tests beside changed code. Fixture sources and limits are in [test fixtures](test-fixtures.md).
+
+Stream URLs carry their deadline in server time. `DefaultStreamResolver` treats a deadline that has already passed on a freshly resolved stream as unknown, because it means the device clock is fast.

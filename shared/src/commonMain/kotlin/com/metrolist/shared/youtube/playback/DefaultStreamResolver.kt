@@ -87,6 +87,8 @@ import org.jetbrains.compose.resources.getString
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class DefaultStreamResolver(
     private val extractor: StreamExtractor,
@@ -1393,7 +1395,7 @@ class DefaultStreamResolver(
             headers = headers,
             loudnessDb = loudnessDb,
             perceptualLoudnessDb = perceptualLoudnessDb,
-            expiresAt = expiresAt,
+            expiresAt = plausibleStreamExpiry(expiresAt),
             contentLengthBytes = contentLengthBytes,
             itag = itag,
             mimeType = mimeType,
@@ -1424,6 +1426,15 @@ class DefaultStreamResolver(
         )
     }
 }
+
+/**
+ * Stream URLs carry their deadline in server time, so a fast device clock makes a stream that was
+ * just resolved look expired. Such a deadline says nothing, so it is treated as unknown.
+ */
+internal fun plausibleStreamExpiry(
+    expiresAt: Instant?,
+    now: Instant = Clock.System.now(),
+): Instant? = expiresAt?.takeIf { it > now + 60.seconds }
 
 private val ExtractedStream.finiteDurationSeconds: Long?
     get() =
