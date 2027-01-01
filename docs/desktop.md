@@ -60,6 +60,12 @@ At the end of a track, desktop waits for the remaining PCM buffer duration plus 
 
 Crossfade starts the prepared next player muted while the outgoing track keeps playing. Both gains follow the outgoing playback clock, with user volume, normalization and sleep-timer gain applied to each track. Pausing stops both players and holds the fade. The next track becomes current when the fade completes or the outgoing track ends; promotion then closes the outgoing player. Cancelling the fade stops the incoming player and restores the outgoing gain. Same-album gapless playback skips the fade.
 
+## Browser sign-in
+
+YouTube Music, SoundCloud, Spotify, Deezer, Tidal, Apple Music and Amazon Music sign in through an installed browser: the default one if it is Chrome, Firefox, Edge, Brave or Chromium, otherwise the first of those found. YouTube Music tries Chromium-based browsers first because Google often refuses a debuggable Firefox. The browser runs on a new temporary profile, so the user's own profile and saved passwords are not available in it. MetroWave reads the session cookies over a debugging port bound to the local machine, then closes the window and deletes the profile. Other programs run by the same user can reach that port while the window is open.
+
+The sign-in dialogs offer **Use built-in window** for the embedded login described below. Without a supported browser the embedded login is used directly. SoundCloud has no embedded window on desktop, so its sign-in button needs a supported browser. Safari and Flatpak browsers are not supported.
+
 ## Linux login
 
 Embedded login requires WebKitGTK. Linux credentials require libsecret, `secret-tool`, `dbus-send` and a running Secret Service. Install these runtime dependencies through your distribution.
@@ -167,7 +173,7 @@ Windows login uses `metro-wv2-helper`. With the .NET SDK selected by `metro-wv2-
 
 Desktop Settings > Content > Account includes Switch YouTube channel for signed-in users. If Windows cannot load the channel list, Sign in again opens the helper and retries discovery with fresh cookies before saving a selected channel. Cancelling the helper returns to the picker without replacing the saved session. Account-list logs record HTTP status, exception class and parsed/selectable counts, without response bodies or credentials. The helper deletes its browser cookies after extraction, so stored sessions cannot rotate those cookies.
 
-On Android, iOS, Linux and macOS, an unavailable channel list falls back to browser selection. The page explains how to select a channel from the profile picture menu before choosing Complete sign-in. The parser keeps channels with blank optional IDs distinct and tolerates null optional fields.
+With browser sign-in, an unavailable channel list offers Sign in again, as on Windows. On Android, iOS and the Linux and macOS embedded login, it falls back to browser selection. The page explains how to select a channel from the profile picture menu before choosing Complete sign-in. The parser keeps channels with blank optional IDs distinct and tolerates null optional fields.
 
 Sidecars under `desktopApp/src/desktopMain/resources/{linux,macos,windows}/` are gitignored. `generateSidecarChecksums` records the files present during packaging.
 

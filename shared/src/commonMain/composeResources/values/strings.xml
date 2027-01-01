@@ -5607,6 +5607,9 @@
     <string name="audio_export_saved">Audio file saved</string>
     <string name="audio_export_failed">Could not save the audio file</string>
     <string name="soundcloud_account">SoundCloud account</string>
+    <string name="browser_sign_in_waiting">Finish signing in in the %1$s window that MetroWave opened. MetroWave continues on its own.</string>
+    <string name="browser_sign_in_closed">The %1$s window closed or could not be opened.</string>
+    <string name="browser_sign_in_built_in">Use built-in window</string>
     <string name="soundcloud_sign_in">Sign in to SoundCloud</string>
     <string name="soundcloud_login_note">Sign in on the SoundCloud page. MetroWave saves your SoundCloud session on this device to access your playlists and likes.</string>
     <string name="soundcloud_login_failed">Could not verify the SoundCloud session. Try signing in again.</string>

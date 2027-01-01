@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.metrolist.desktop.auth.headerFor
 import com.metrolist.shared.amazonmusicimport.AmazonMusicImportManager
 import com.metrolist.shared.amazonmusicimport.AmazonMusicMarketplacePicker
 import com.metrolist.shared.generated.resources.Res
@@ -42,6 +43,16 @@ internal fun AmazonMusicLoginDialog(
                 AmazonMusicImportManager.extractSessionCookie(cookieHeader)
             }
         },
+        extractFromBrowser = { cookies ->
+            // Amazon sets session-id before sign-in; only the at-* cookie means the account is signed in.
+            if (cookies.none { AMAZON_SIGNED_IN_COOKIE.matches(it.name) }) {
+                null
+            } else {
+                AmazonMusicImportManager.extractSessionCookie(cookies.headerFor(musicUrl))
+            }
+        },
         onAuthenticated = { onSessionCookie(it, host) },
     )
 }
+
+private val AMAZON_SIGNED_IN_COOKIE = Regex("at-(main|acb[a-z]+)")

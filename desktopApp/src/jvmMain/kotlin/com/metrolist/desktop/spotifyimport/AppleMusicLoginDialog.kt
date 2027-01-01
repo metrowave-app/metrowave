@@ -1,6 +1,7 @@
 package com.metrolist.desktop.spotifyimport
 
 import androidx.compose.runtime.Composable
+import com.metrolist.desktop.auth.headerFor
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.apple_music_session_sign_in
 import com.metrolist.shared.generated.resources.apple_music_sign_in
@@ -23,6 +24,7 @@ internal fun AppleMusicLoginDialog(
             val cookieHeader = cookies.joinToString("; ") { "${it.name}=${it.value}" }
             AppleMusicPlaylistImporter.extractAppleMusicUserToken(cookieHeader)
         },
+        extractFromBrowser = { AppleMusicPlaylistImporter.extractAppleMusicUserToken(it.headerFor(APPLE_MUSIC_URL)) },
         onAuthenticated = onSessionToken,
     )
 }

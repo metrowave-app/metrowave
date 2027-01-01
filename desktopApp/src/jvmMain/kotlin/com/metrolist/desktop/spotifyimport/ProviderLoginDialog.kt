@@ -28,6 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.metrolist.desktop.auth.BrowserCookie
+import com.metrolist.desktop.auth.BrowserSignInDialog
+import com.metrolist.desktop.auth.rememberSignInBrowser
 import com.metrolist.desktop.ui.components.WebViewAvailabilityLoading
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
@@ -53,8 +56,25 @@ internal fun <T : Any> ProviderLoginDialog(
     signInHint: String,
     onDismissRequest: () -> Unit,
     extractCredentials: suspend (WebViewState) -> T?,
+    extractFromBrowser: (List<BrowserCookie>) -> T?,
     onAuthenticated: (T) -> Unit,
 ) {
+    val lookup = rememberSignInBrowser()
+    var useBuiltIn by remember { mutableStateOf(false) }
+    if (lookup == null) return
+    val browser = lookup.browser
+    if (browser != null && !useBuiltIn) {
+        BrowserSignInDialog(
+            title = title,
+            browser = browser,
+            loginUrl = loginUrl,
+            extract = { extractFromBrowser(it.cookies()) },
+            onAuthenticated = onAuthenticated,
+            onUseBuiltIn = { useBuiltIn = true },
+            onDismissRequest = onDismissRequest,
+        )
+        return
+    }
     ProviderLoginWindow(title, onDismissRequest) {
         val webKitAvailable = rememberLinuxWebKitAvailable()
         if (webKitAvailable == null) {

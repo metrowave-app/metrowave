@@ -1,6 +1,7 @@
 package com.metrolist.desktop.spotifyimport
 
 import androidx.compose.runtime.Composable
+import com.metrolist.desktop.auth.headerFor
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.import_connect_tidal_account
 import com.metrolist.shared.generated.resources.import_tidal_session_sign_in
@@ -29,6 +30,11 @@ internal fun TidalLoginDialog(
                 val cookieHeader = cookies.joinToString("; ") { "${it.name}=${it.value}" }
                 TidalImportManager.extractSessionCredentials(cookieHeader)
             }
+        },
+        extractFromBrowser = { cookies ->
+            TidalImportManager.extractSessionCredentials(
+                listOf("https://listen.tidal.com", "https://tidal.com").joinToString("; ") { cookies.headerFor(it) },
+            )
         },
         onAuthenticated = { (sessionId, userId) -> onSessionAuthenticated(sessionId, userId) },
     )

@@ -219,7 +219,7 @@ Verify Android Auto changes on a head unit or the Desktop Head Unit.
 
 Android YouTube sign-in keeps trusted HTTPS redirects and popup handoffs inside its login WebView. Untrusted hosts and external schemes such as `intent://` and `market://` are blocked. Verify sign-in with Chrome and YouTube Music installed.
 
-Switch Channel waits for an explicit choice before saving credentials. Multiple discovered channels use the app's channel picker. With zero or one channel, or after a discovery failure, the login browser stays open: choose the channel in YouTube Music, then press **Complete sign-in**. Canceling leaves the stored session unchanged.
+Switch Channel waits for an explicit choice before saving credentials. Multiple discovered channels use the app's channel picker. With zero or one channel, or after a discovery failure, the login browser stays open: choose the channel in YouTube Music, then press **Complete sign-in**. Desktop [browser sign-in](desktop.md#browser-sign-in) always uses the channel picker instead. Canceling leaves the stored session unchanged.
 
 The shared account popup opens Switch Channel from the profile picture. The account chip holds the logout button and its confirmation. A token-login row sits below the chip. Android, desktop and iOS share one plain-text token editor; the Show token switch starts off each time and hides the editor. Save changes parses the text with the token parser and verifies the session before replacing stored credentials. The sensitive-data warning can be dismissed permanently.
 

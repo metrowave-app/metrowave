@@ -28,7 +28,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.auth.BrowserSignInDialog
+import com.metrolist.desktop.auth.headerFor
 import com.metrolist.desktop.auth.readWindowsLoginHelperOutput
+import com.metrolist.desktop.auth.rememberSignInBrowser
 import com.metrolist.desktop.ui.components.WebViewAvailabilityLoading
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
@@ -72,6 +75,24 @@ internal fun SpotifyLoginDialog(
     onDismissRequest: () -> Unit,
     onSessionCookie: (String) -> Unit,
 ) {
+    val lookup = rememberSignInBrowser()
+    var useBuiltIn by remember { mutableStateOf(false) }
+    if (lookup == null) return
+    val browser = lookup.browser
+    if (browser != null && !useBuiltIn) {
+        BrowserSignInDialog(
+            title = stringResource(Res.string.spotify_login_title),
+            browser = browser,
+            loginUrl = SPOTIFY_LOGIN_URL,
+            busy = isAuthenticating,
+            error = if (authenticationFailed) stringResource(Res.string.spotify_import_error_sign_in_failed) else null,
+            extract = { spotifySessionCookie(it.cookies().headerFor(SPOTIFY_OPEN_URL)) },
+            onAuthenticated = onSessionCookie,
+            onUseBuiltIn = { useBuiltIn = true },
+            onDismissRequest = onDismissRequest,
+        )
+        return
+    }
     ProviderLoginWindow(stringResource(Res.string.spotify_login_title), onDismissRequest) {
         val webKitAvailable = rememberLinuxWebKitAvailable()
         if (OsUtil.isWindows) {

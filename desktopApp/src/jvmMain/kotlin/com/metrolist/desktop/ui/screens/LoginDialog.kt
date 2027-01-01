@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,7 +39,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
+import com.metrolist.desktop.auth.BrowserCookie
+import com.metrolist.desktop.auth.BrowserSignInSession
+import com.metrolist.desktop.auth.BrowserSignInStatus
+import com.metrolist.desktop.auth.InstalledBrowser
+import com.metrolist.desktop.auth.headerFor
 import com.metrolist.desktop.auth.readWindowsLoginHelperOutput
+import com.metrolist.desktop.auth.rememberBrowserSignIn
+import com.metrolist.desktop.auth.rememberSignInBrowser
 import com.metrolist.desktop.ui.DesktopDensityProvider
 import com.metrolist.desktop.ui.components.WebViewAvailabilityLoading
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
@@ -54,6 +62,7 @@ import com.metrolist.shared.auth.selectionDataSyncId
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_picker_subtitle
 import com.metrolist.shared.generated.resources.account_picker_title
+import com.metrolist.shared.generated.resources.browser_sign_in_built_in
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.channel_switch_browse_hint
 import com.metrolist.shared.generated.resources.channel_switch_recovery_hint
@@ -63,6 +72,7 @@ import com.metrolist.shared.generated.resources.clearing_signin_session
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.complete_sign_in
 import com.metrolist.shared.generated.resources.continue_action
+import com.metrolist.shared.generated.resources.discord_open_browser_again
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.launching_external_login
 import com.metrolist.shared.generated.resources.login_failed_with_error
@@ -151,9 +161,13 @@ fun LoginDialog(
     var cleanupRequested by remember { mutableStateOf(false) }
     var cleanupError by remember { mutableStateOf<String?>(null) }
     var cleanupAttempt by remember { mutableStateOf(0) }
+    // Google often refuses sign-in from a debuggable Firefox, so a Chromium browser goes first.
+    val lookup = rememberSignInBrowser(preferChromium = true)
+    var useBuiltIn by remember { mutableStateOf(false) }
+    val browser = lookup?.browser?.takeUnless { useBuiltIn }
     val defaultCleanupError = stringResource(Res.string.webview_cleanup_failed)
     val requestDismiss: () -> Unit = {
-        if (loginCompleted || isSwitchingChannel) {
+        if (loginCompleted || isSwitchingChannel || browser != null) {
             onDismissRequest()
         } else {
             cleanupRequested = true
@@ -220,8 +234,33 @@ fun LoginDialog(
                                 }
                             }
                         }
+                    } else if (lookup == null) {
+                        WebViewAvailabilityLoading()
+                    } else if (browser != null) {
+                        AccountContent(
+                            isSwitchingChannel = isSwitchingChannel,
+                            signIn = { loginUrl, validateCredentials, onSignedIn, onCancel ->
+                                BrowserYouTubeContent(
+                                    browser = browser,
+                                    loginUrl = loginUrl,
+                                    validateCredentials = validateCredentials,
+                                    onAuthDataExtracted = onSignedIn,
+                                    onUseBuiltIn = { useBuiltIn = true },
+                                    onDismissRequest = onCancel,
+                                )
+                            },
+                            onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+                                loginCompleted = true
+                                onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
+                            },
+                            onDismissRequest = requestDismiss,
+                        )
                     } else if (OsUtil.isWindows && isSwitchingChannel) {
-                        WindowsAccountContent(
+                        AccountContent(
+                            isSwitchingChannel = true,
+                            signIn = { loginUrl, validateCredentials, onSignedIn, onCancel ->
+                                WindowsHelperContent(onSignedIn, onCancel, loginUrl, validateCredentials)
+                            },
                             onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
                                 loginCompleted = true
                                 onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
@@ -267,7 +306,9 @@ fun LoginDialog(
 }
 
 @Composable
-private fun WindowsAccountContent(
+private fun AccountContent(
+    isSwitchingChannel: Boolean,
+    signIn: SignInStep,
     onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
@@ -280,7 +321,7 @@ private fun WindowsAccountContent(
     var selectedAccount by remember { mutableStateOf<AccountsListResponse.Account?>(null) }
     var busy by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
-    var needsLogin by remember { mutableStateOf(!authManager.isLoggedIn) }
+    var needsLogin by remember { mutableStateOf(!isSwitchingChannel || !authManager.isLoggedIn) }
     var loginUrl by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(authData, needsLogin) {
@@ -297,17 +338,33 @@ private fun WindowsAccountContent(
             } catch (e: CancellationException) {
                 throw e
             } catch (error: Exception) {
-                YtLogger.e("YouTubeAuth", "Windows account discovery failed type=${error::class.simpleName}")
+                YtLogger.e("YouTubeAuth", "Account discovery failed type=${error::class.simpleName}")
                 failed = true
-            } finally {
-                busy = false
             }
+            // A first sign-in with at most one channel has nothing to choose.
+            if (!isSwitchingChannel && accounts.size <= 1) {
+                if (authManager.validateAndSaveCredentials(
+                        authData.cookie,
+                        authData.visitorData,
+                        authData.dataSyncId,
+                        authData.authUser,
+                    )
+                ) {
+                    onAuthDataExtracted(authData.cookie, authData.visitorData, authData.dataSyncId, authData.authUser)
+                } else {
+                    failed = true
+                }
+            }
+            busy = false
         }
     }
 
     if (needsLogin) {
-        WindowsHelperContent(
-            onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+        signIn(
+            loginUrl,
+            // Refreshing the list must not save the browser's default channel.
+            loginUrl != null,
+            { cookie, visitorData, dataSyncId, authUser ->
                 if (loginUrl != null) {
                     onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
                 } else {
@@ -318,14 +375,14 @@ private fun WindowsAccountContent(
                     needsLogin = false
                 }
             },
-            onDismissRequest = {
+        ) {
+            if (!isSwitchingChannel && loginUrl == null) {
+                onDismissRequest()
+            } else {
                 loginUrl = null
                 needsLogin = false
-            },
-            loginUrl = loginUrl,
-            // Refreshing the list must not save the helper's default channel.
-            validateCredentials = loginUrl != null,
-        )
+            }
+        }
         return
     }
 
@@ -403,6 +460,85 @@ private fun WindowsAccountContent(
             ) { Text(stringResource(Res.string.continue_action)) }
         }
     }
+}
+
+@Composable
+private fun BrowserYouTubeContent(
+    browser: InstalledBrowser,
+    loginUrl: String?,
+    validateCredentials: Boolean,
+    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
+    onUseBuiltIn: () -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    var validationFailed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val signIn =
+        rememberBrowserSignIn(
+            browser = browser,
+            loginUrl = loginUrl ?: YOUTUBE_MUSIC_LOGIN_URL,
+            extract = ::readBrowserAuthData,
+        ) { authData ->
+            scope.launch {
+                validationFailed =
+                    validateCredentials &&
+                    !AuthManager().validateAndSaveCredentials(
+                        authData.cookie,
+                        authData.visitorData,
+                        authData.dataSyncId,
+                        authData.authUser,
+                    )
+                if (!validationFailed) {
+                    onAuthDataExtracted(authData.cookie, authData.visitorData, authData.dataSyncId, authData.authUser)
+                }
+            }
+        }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+    ) {
+        BrowserSignInStatus(
+            browser = browser,
+            state = signIn,
+            error =
+                if (validationFailed) {
+                    stringResource(Res.string.login_failed_with_error, stringResource(Res.string.error))
+                } else {
+                    null
+                },
+        )
+        if (signIn.closed || validationFailed) {
+            Button(
+                onClick = {
+                    validationFailed = false
+                    signIn.retry()
+                },
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(Res.string.discord_open_browser_again)) }
+        }
+        OutlinedButton(onClick = onUseBuiltIn, shapes = ButtonDefaults.shapes()) {
+            Text(stringResource(Res.string.browser_sign_in_built_in))
+        }
+        TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+    }
+}
+
+private suspend fun readBrowserAuthData(session: BrowserSignInSession): AuthData? {
+    val config = session.evaluate("https://music.youtube.com/", LOGIN_WEB_CONFIG_SCRIPT) ?: return null
+    return browserAuthData(config, session.cookies())
+}
+
+internal fun browserAuthData(
+    configJson: String,
+    cookies: List<BrowserCookie>,
+): AuthData? {
+    val config = runCatching { Json.decodeFromString<WebViewAuthConfig>(configJson) }.getOrNull() ?: return null
+    if (config.visitorData.isBlank()) return null
+    val cookie = cookies.headerFor("https://music.youtube.com")
+    if (!hasAuthCookie(cookie)) return null
+    return AuthData(cookie, config.visitorData, sanitizeDataSyncId(config.dataSyncId), config.authUser)
 }
 
 @Composable
@@ -548,7 +684,7 @@ private fun WebViewContent(
         if (isSwitchingChannel) {
             "https://music.youtube.com"
         } else {
-            "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com"
+            YOUTUBE_MUSIC_LOGIN_URL
         }
     val webViewState =
         rememberWebViewState(initialUrl).apply {
@@ -839,6 +975,17 @@ internal suspend fun selectWebViewAccount(
     navigate(absoluteUrl)
     return true
 }
+
+private typealias SignInStep =
+    @Composable (
+        loginUrl: String?,
+        validateCredentials: Boolean,
+        onSignedIn: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
+        onCancel: () -> Unit,
+    ) -> Unit
+
+private const val YOUTUBE_MUSIC_LOGIN_URL =
+    "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com"
 
 private const val LOGIN_WEBVIEW_INIT_SCRIPT =
     """

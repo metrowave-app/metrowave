@@ -1,6 +1,7 @@
 package com.metrolist.desktop.spotifyimport
 
 import androidx.compose.runtime.Composable
+import com.metrolist.desktop.auth.headerFor
 import com.metrolist.shared.deezerimport.DeezerImportManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.import_connect_deezer_account
@@ -25,6 +26,7 @@ internal fun DeezerLoginDialog(
             val cookieHeader = cookies.joinToString("; ") { "${it.name}=${it.value}" }
             DeezerImportManager.extractArl(cookieHeader)
         },
+        extractFromBrowser = { DeezerImportManager.extractArl(it.headerFor("https://www.deezer.com")) },
         onAuthenticated = onSessionToken,
     )
 }

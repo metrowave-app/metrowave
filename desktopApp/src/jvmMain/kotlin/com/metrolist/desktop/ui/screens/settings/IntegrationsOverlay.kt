@@ -21,7 +21,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.metrolist.desktop.auth.BrowserSignInDialog
 import com.metrolist.desktop.auth.DesktopDiscordLogin
+import com.metrolist.desktop.auth.headerFor
+import com.metrolist.desktop.auth.rememberSignInBrowser
 import com.metrolist.desktop.spotifyimport.SpotifyLoginDialog
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
@@ -29,18 +32,44 @@ import com.metrolist.desktop.state.playback.DiscordRpcState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.screens.DiscordLoginDialog
+import com.metrolist.shared.api.SOUNDCLOUD_SIGN_IN_URL
+import com.metrolist.shared.api.soundCloudSessionCookie
 import com.metrolist.shared.discord.openDiscordUrl
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.soundcloud_sign_in
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.Dialog
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.settings.IntegrationPlaybackState
+import com.metrolist.shared.ui.settings.ProviderSessionLoginContent
 import com.metrolist.shared.ui.settings.SettingsPlatform
 import com.metrolist.shared.ui.settings.SharedIntegrationsHost
 import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
+import org.jetbrains.compose.resources.stringResource
+
+private const val SOUNDCLOUD_URL = "https://soundcloud.com"
 
 @Composable
 fun IntegrationsOverlay(colorScheme: ColorScheme) {
     val discordLogin = DesktopDiscordLogin.flow
+    // There is no built-in SoundCloud window on desktop, so signing in needs an installed browser.
+    val soundCloudLogin: ProviderSessionLoginContent? =
+        rememberSignInBrowser()?.browser?.let { browser ->
+            val content: ProviderSessionLoginContent = { busy, error, clearError, onToken, onClose ->
+                BrowserSignInDialog(
+                    title = stringResource(Res.string.soundcloud_sign_in),
+                    browser = browser,
+                    loginUrl = SOUNDCLOUD_SIGN_IN_URL,
+                    busy = busy,
+                    error = error,
+                    extract = { soundCloudSessionCookie(it.cookies().headerFor(SOUNDCLOUD_URL)) },
+                    onAuthenticated = onToken,
+                    onRetry = clearError,
+                    onDismissRequest = onClose,
+                )
+            }
+            content
+        }
     val playbackSpeed by PlayerState.player.playbackSpeed.collectAsState()
     val playbackDuration by PlayerState.playbackDuration.collectAsState()
     val close = {
@@ -71,6 +100,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                         spotifyLogin = { busy, error, _, onCookie, onClose ->
                             SpotifyLoginDialog(busy, error != null, onClose, onCookie)
                         },
+                        soundCloudLogin = soundCloudLogin,
                         onPlayProviderSongs = { tracks -> tracks.firstOrNull()?.let { PlayerState.playTrack(it, tracks) } },
                         onClose = close,
                         initialPage = UiState.integrationsInitialPage,
